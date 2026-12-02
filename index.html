@@ -768,6 +768,8 @@ html { overflow-x: hidden }
 .stop > .side > .wx .wxt{font-size:14px!important;white-space:nowrap}
 .stop > .side > .wx .wx-historical{font-size:10px!important;flex-basis:100%}
 .stop{min-height:0!important}
+
+#vac-help-messages p strong,#vac-help-messages p span,#vac-help-messages p small{display:block;overflow-wrap:anywhere;white-space:pre-wrap} #vac-help-messages p button{font-size:12px} #vac-help-form{flex-wrap:wrap} .chat-reply{width:100%;overflow-wrap:anywhere} #vac-help-toggle span:not(:empty){background:#c62828;color:white;border-radius:20px;padding:2px 6px}
 </style>
 </head>
 <body>
@@ -3285,36 +3287,23 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
   }
   function syncHelp(allowed){
-    var owner=CLOUD.on?(CLOUD.user&&CLOUD.user.uid):'local';
-    if(helpRoot&&(!allowed||helpOwner!==owner)){helpRoot.remove();helpRoot=null;}
-    if(!allowed||helpRoot||typeof document.createElement!=='function'||!document.body)return;
-    helpOwner=owner;helpRoot=document.createElement('aside');helpRoot.id='vac-help';
-    helpRoot.innerHTML='<button id="vac-help-toggle" type="button" aria-expanded="false" aria-controls="vac-help-panel">'+(CLOUD.on?'✨ Ask AI':'? Help')+'</button><section id="vac-help-panel" hidden aria-label="Vacation Help"><div class="row between"><strong>'+(CLOUD.on?'Vacation AI':'Vacation Help')+'</strong><button type="button" id="vac-help-close" aria-label="Close help">×</button></div><small>'+(CLOUD.on?'Powered by Google Gemini · knows your itinerary · no live traffic':'Built-in help · No live AI or traffic')+'</small><div id="vac-help-messages" role="log" aria-live="polite"></div><div class="row"><button type="button" data-help="Show itinerary">Itinerary</button><button type="button" data-help="Show bookings">Bookings</button><button type="button" data-help="Expenses help">Expenses</button></div><form id="vac-help-form"><input aria-label="Your question" maxlength="300" placeholder="'+(CLOUD.on?'Ask anything…':'Ask for help…')+'" required><button type="submit">Send</button></form></section>';
-    document.body.appendChild(helpRoot);
-    var panel=helpRoot.querySelector('#vac-help-panel'),toggle=helpRoot.querySelector('#vac-help-toggle'),messages=helpRoot.querySelector('#vac-help-messages'),form=helpRoot.querySelector('form'),input=form.querySelector('input');
-    function append(value,mine){var p=document.createElement('p');p.textContent=value;if(mine)p.className='mine';messages.appendChild(p);while(messages.children.length>40)messages.firstChild.remove();messages.scrollTop=messages.scrollHeight;}
-    function open(value){panel.hidden=!value;toggle.hidden=value;toggle.setAttribute('aria-expanded',String(value));if(value)input.focus();else toggle.focus();}
-    var busy=false,sendBtn=form.querySelector('button[type=submit]');
-    function ask(q){
-      if(!q.trim()||busy)return;append(q,true);
-      if(!CLOUD.on||helpAI.off){append(helpAnswer(q),false);return;}
-      busy=true;sendBtn.disabled=true;
-      var p=document.createElement('p');p.textContent='Thinking…';p.className='ai-wait';messages.appendChild(p);messages.scrollTop=messages.scrollHeight;
-      aiAnswer(q,function(t){p.className='';p.textContent=t;messages.scrollTop=messages.scrollHeight;}).then(function(t){
-        p.className='';if(!t)p.textContent='Sorry, I could not answer that. Try asking another way.';
-      }).catch(function(e){
-        var msg=String(e&&e.message||e);
-        if(/quota|429|resource.?exhausted|rate/i.test(msg)){p.textContent='The free AI limit is used up for now. Try again in a minute.';}
-        else{helpAI.off=true;p.textContent=helpAnswer(q)+'\n\n(AI is not available right now, so this is the built-in answer.)';
-          if(typeof console!=='undefined')console.warn('Vacation AI:',msg);}
-      }).then(function(){busy=false;sendBtn.disabled=false;messages.scrollTop=messages.scrollHeight;});
-    }
-    append(CLOUD.on?'Hi! I\'m your trip AI. Ask me anything: what\'s next on the plan, food near a stop, packing tips, driving times…':'Hi! Ask me about your itinerary, bookings or how to use Vacation.',false);
-    toggle.addEventListener('click',function(){open(true);});
-    helpRoot.querySelector('#vac-help-close').addEventListener('click',function(){open(false);});
-    helpRoot.addEventListener('keydown',function(e){if(e.key==='Escape')open(false);});
-    helpRoot.querySelectorAll('[data-help]').forEach(function(b){b.addEventListener('click',function(){ask(b.dataset.help);});});
-    form.addEventListener('submit',function(e){e.preventDefault();ask(input.value.slice(0,300));input.value='';});
+    var owner=CLOUD.on&&CLOUD.user&&CLOUD.user.uid;
+    allowed=allowed&&owner&&!CLOUD.guest;
+    if(helpRoot&&(!allowed||helpOwner!==owner)){if(helpRoot.stopChat)helpRoot.stopChat();helpRoot.remove();helpRoot=null;}
+    if(!allowed||helpRoot||!document.body)return;
+    helpOwner=owner;var root=helpRoot=document.createElement('aside');root.id='vac-help';
+    root.innerHTML='<button id="vac-help-toggle" aria-label="Group chat" type="button">💬 <span></span></button><section id="vac-help-panel" hidden aria-label="Group chat"><div class="row between"><strong>Group Chat</strong><button type="button" id="vac-help-close" aria-label="Close chat">×</button></div><small role="status"></small><div id="vac-help-messages" role="log"></div><form id="vac-help-form"><div hidden class="chat-reply"></div><input aria-label="Message" maxlength="1000" placeholder="Message the group…" required><button type="submit">Send</button></form></section>';
+    document.body.appendChild(root);
+    var fs=CLOUD.fs,col=fs.collection(CLOUD.db,'trips','main','chat'),panel=root.querySelector('section'),toggle=root.querySelector('#vac-help-toggle'),list=root.querySelector('[role=log]'),status=root.querySelector('[role=status]'),form=root.querySelector('form'),input=form.querySelector('input'),replyBox=root.querySelector('.chat-reply'),send=form.querySelector('button'),reply=null,rows=[],key='vac-chat-seen:'+owner,seen=0;
+    try{seen=Number(localStorage.getItem(key))||0;}catch(e){}
+    function stamp(d){return d.at&&d.at.toMillis?d.at.toMillis():0;}
+    function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';}
+    function selectReply(d){reply=d;replyBox.hidden=!d;replyBox.replaceChildren();if(d){var t=document.createElement('span');t.textContent='Replying to '+d.by+': '+d.text;var x=document.createElement('button');x.type='button';x.textContent='×';x.onclick=function(){selectReply(null);};replyBox.append(t,x);}}
+    function draw(){list.replaceChildren();rows.forEach(function(d){var p=document.createElement('p');if(d.uid===owner)p.className='mine';var label=document.createElement('strong');label.textContent=({A:'Akshaya',D:'Divya',H:'Haneela',M:'Megha',P:'Pranay',R:'Ramya',S:'Sahithi'})[d.by]||d.by;p.appendChild(label);if(d.reply){var original=rows.find(function(x){return x.id===d.reply;});var q=document.createElement('small');q.textContent=original?'Reply: '+original.text:'Reply to earlier message';p.appendChild(q);}var body=document.createElement('span');body.textContent=d.text;p.appendChild(body);var time=document.createElement('small');time.textContent=stamp(d)?new Date(stamp(d)).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Sending…';p.appendChild(time);var btn=document.createElement('button');btn.type='button';btn.textContent='Reply';btn.onclick=function(){selectReply(d);input.focus();};p.appendChild(btn);list.appendChild(p);});list.scrollTop=list.scrollHeight;refresh();}
+    root.stopChat=fs.onSnapshot(fs.query(col,fs.orderBy('at','desc'),fs.limit(100)),function(snap){if(helpRoot!==root)return;rows=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).reverse();status.textContent='';draw();},function(){if(helpRoot===root)status.textContent='Chat unavailable. Try again later.';});
+    toggle.onclick=function(){panel.hidden=false;toggle.hidden=true;refresh();list.scrollTop=list.scrollHeight;};
+    root.querySelector('#vac-help-close').onclick=function(){panel.hidden=true;toggle.hidden=false;};
+    form.onsubmit=function(e){e.preventDefault();var value=input.value.trim();if(!value||send.disabled||helpRoot!==root)return;send.disabled=true;fs.addDoc(col,{uid:owner,by:CLOUD.person|| (CLOUD.admin?'P':''),text:value,reply:reply?reply.id:'',at:fs.serverTimestamp()}).then(function(){if(helpRoot===root){input.value='';selectReply(null);status.textContent='';}}).catch(function(){if(helpRoot===root)status.textContent='Message not sent. Retry.';}).finally(function(){send.disabled=false;});};
   }
 
   function render() {
