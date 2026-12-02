@@ -773,6 +773,8 @@ html { overflow-x: hidden }
 .stop{min-height:0!important}
 
 #vac-help-messages p strong,#vac-help-messages p span,#vac-help-messages p small{display:block;overflow-wrap:anywhere;white-space:pre-wrap} #vac-help-messages p button{font-size:12px} #vac-help-form{flex-wrap:wrap} .chat-reply{width:100%;overflow-wrap:anywhere} #vac-help-toggle span:not(:empty){background:#c62828;color:white;border-radius:20px;padding:2px 6px}
+#vac-help-messages .chat-seen{display:flex;justify-content:flex-end;gap:3px;margin-top:4px}
+#vac-help-messages .chat-seen i{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font:600 10px/1 var(--body);flex:none}
 </style>
 </head>
 <body>
@@ -3303,10 +3305,25 @@ if (typeof module !== 'undefined') module.exports = Core;
     try{seen=Number(localStorage.getItem(key))||0;}catch(e){}
     function stamp(d){return d.at&&d.at.toMillis?d.at.toMillis():0;}
     function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';}
+    var pendingSeen=new Set(),reader=CLOUD.admin?'P':CLOUD.person;
+    function markVisible(){
+      if(helpRoot!==root||panel.hidden||document.visibilityState!=='visible'||!['A','D','H','M','P','R','S'].includes(reader))return;
+      var bounds=list.getBoundingClientRect();
+      rows.forEach(function(d,i){
+        var node=list.children[i];if(!node||d.by===reader||!stamp(d)||(d.seen&&d.seen[reader])||pendingSeen.has(d.id))return;
+        var rect=node.getBoundingClientRect();
+        if(Math.min(rect.bottom,bounds.bottom,window.innerHeight)-Math.max(rect.top,bounds.top,0)<Math.min(rect.height,24))return;
+        pendingSeen.add(d.id);
+        fs.updateDoc(fs.doc(col,d.id),'seen.'+reader,true).catch(function(){ }).finally(function(){pendingSeen.delete(d.id);});
+      });
+    }
+    list.addEventListener('scroll',markVisible,{passive:true});
+    document.addEventListener('visibilitychange',markVisible);
     function selectReply(d){reply=d;replyBox.hidden=!d;replyBox.replaceChildren();if(d){var t=document.createElement('span');t.textContent='Replying to '+d.by+': '+d.text;var x=document.createElement('button');x.type='button';x.textContent='×';x.onclick=function(){selectReply(null);};replyBox.append(t,x);}}
-    function draw(){list.replaceChildren();rows.forEach(function(d){var p=document.createElement('p');if(d.uid===owner)p.className='mine';var label=document.createElement('strong');label.textContent=({A:'Akshaya',D:'Divya',H:'Haneela',M:'Megha',P:'Pranay',R:'Ramya',S:'Sahithi'})[d.by]||d.by;p.appendChild(label);if(d.reply){var original=rows.find(function(x){return x.id===d.reply;});var q=document.createElement('small');q.textContent=original?'Reply: '+original.text:'Reply to earlier message';p.appendChild(q);}var body=document.createElement('span');body.textContent=d.text;p.appendChild(body);var time=document.createElement('small');time.textContent=stamp(d)?new Date(stamp(d)).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Sending…';p.appendChild(time);var btn=document.createElement('button');btn.type='button';btn.textContent='Reply';btn.onclick=function(){selectReply(d);input.focus();};p.appendChild(btn);list.appendChild(p);});list.scrollTop=list.scrollHeight;refresh();}
-    root.stopChat=fs.onSnapshot(fs.query(col,fs.orderBy('at','desc'),fs.limit(100)),function(snap){if(helpRoot!==root)return;rows=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).reverse();status.textContent='';draw();},function(){if(helpRoot===root)status.textContent='Chat unavailable. Try again later.';});
-    toggle.onclick=function(){panel.hidden=false;toggle.hidden=true;refresh();list.scrollTop=list.scrollHeight;};
+    function draw(){list.replaceChildren();rows.forEach(function(d){var p=document.createElement('p');if(d.uid===owner)p.className='mine';var label=document.createElement('strong');label.textContent=({A:'Akshaya',D:'Divya',H:'Haneela',M:'Megha',P:'Pranay',R:'Ramya',S:'Sahithi'})[d.by]||d.by;p.appendChild(label);if(d.reply){var original=rows.find(function(x){return x.id===d.reply;});var q=document.createElement('small');q.textContent=original?'Reply: '+original.text:'Reply to earlier message';p.appendChild(q);}var body=document.createElement('span');body.textContent=d.text;p.appendChild(body);var time=document.createElement('small');time.textContent=stamp(d)?new Date(stamp(d)).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Sending…';p.appendChild(time);var btn=document.createElement('button');btn.type='button';btn.textContent='Reply';btn.onclick=function(){selectReply(d);input.focus();};p.appendChild(btn);var initials=['A','D','H','M','P','R','S'].filter(function(k){return k!==d.by&&d.seen&&d.seen[k]===true;});if(initials.length){var receipts=document.createElement('div');receipts.className='chat-seen';receipts.setAttribute('aria-label','Seen by '+initials.join(', '));initials.forEach(function(k){var circle=document.createElement('i');circle.textContent=k;receipts.appendChild(circle);});p.appendChild(receipts);}list.appendChild(p);});list.scrollTop=list.scrollHeight;refresh();markVisible();}
+    var unsubscribeChat=fs.onSnapshot(fs.query(col,fs.orderBy('at','desc'),fs.limit(100)),function(snap){if(helpRoot!==root)return;rows=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).reverse();status.textContent='';draw();},function(){if(helpRoot===root)status.textContent='Chat unavailable. Try again later.';});
+    root.stopChat=function(){unsubscribeChat();document.removeEventListener('visibilitychange',markVisible);};
+    toggle.onclick=function(){panel.hidden=false;toggle.hidden=true;refresh();list.scrollTop=list.scrollHeight;markVisible();};
     root.querySelector('#vac-help-close').onclick=function(){panel.hidden=true;toggle.hidden=false;};
     form.onsubmit=function(e){e.preventDefault();var value=input.value.trim();if(!value||send.disabled||helpRoot!==root)return;send.disabled=true;fs.addDoc(col,{uid:owner,by:CLOUD.person|| (CLOUD.admin?'P':''),text:value,reply:reply?reply.id:'',at:fs.serverTimestamp()}).then(function(){if(helpRoot===root){input.value='';selectReply(null);status.textContent='';}}).catch(function(){if(helpRoot===root)status.textContent='Message not sent. Retry.';}).finally(function(){send.disabled=false;});};
   }
