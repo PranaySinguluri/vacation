@@ -734,6 +734,9 @@ html { overflow-x: hidden }
 
 .stop > .main > .wx {position:static!important;transform:none!important;display:flex!important;width:auto!important;max-width:100%!important;margin:6px 0!important;justify-content:flex-start!important;flex-wrap:wrap!important;}
 .stop .sunset-details {overflow-wrap:anywhere;max-width:100%;}
+
+.stop > .side > .wx {position:static!important;transform:none!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;gap:3px!important;width:72px!important;max-width:100%!important;margin:6px 0!important;text-align:center!important;white-space:normal!important;}
+.stop > .side > .wx .wx-historical {flex-basis:100%;white-space:normal;}
 </style>
 </head>
 <body>
@@ -2394,8 +2397,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (ui.confirm === p.id) {
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
-    h += wxHTML(p) + sunsetHTML(p);
-    h += '</div>' + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' +
+    h += sunsetHTML(p);
+    h += '</div>' + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
       ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +
