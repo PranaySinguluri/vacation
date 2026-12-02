@@ -2353,7 +2353,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var active=sunsetState.id===p.id;
     return '<details class="sunset-details"'+(active?' open':'')+'><summary>📹 Live'+(cams.length?' · '+cams.length+' cameras':'')+'</summary>'+
     '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
-    cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+'</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
+    cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+' · Watch live ↗</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
     (!cams.length?'<div class="sub">No catalogued camera nearby; crowd status unknown.</div>':'')+
     '<button type="button" data-act="sunset-weather" data-id="'+esc(p.id)+'">Check local weather</button>'+
     (active?'<div class="sub" role="status">'+esc(sunsetState.status)+'</div>':'')+'</details>';
@@ -3680,7 +3680,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var b = ev.target.closest('[data-act]');
     if (!b) {
       var tile = ev.target.closest('.stop[data-id]');
-      if (tile && !ev.target.closest('button, a, input, select, textarea, label, form, .grip')) {
+      if (tile && !ev.target.closest('button, a, input, select, textarea, label, form, .grip, .sunset-details, summary')) {
         act('edit-place', { id: tile.dataset.id });
       }
       return;

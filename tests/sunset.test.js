@@ -27,3 +27,5 @@ test('no coordinate no control',()=>assert.equal(sunsetHTML({}), ''));
 test('no camera fallback',()=>assert.match(sunsetHTML({lat:0,lng:0,id:'z'}),/crowd status unknown/));
 test('safe external links',()=>assert.match(sunsetHTML(p),/rel="noopener noreferrer"/));
 test('no automated crowd claims',()=>assert.match(sunsetHTML(p),/crowds yourself/));
+
+;require('node:test').test('Live details excluded from tile edit click fallback',()=>{const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');require('node:assert/strict').ok(html.includes("!ev.target.closest('button, a, input, select, textarea, label, form, .grip, .sunset-details, summary')"));});
