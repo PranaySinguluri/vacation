@@ -737,6 +737,25 @@ html { overflow-x: hidden }
 
 .stop > .side > .wx {position:static!important;transform:none!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;gap:3px!important;width:72px!important;max-width:100%!important;margin:6px 0!important;text-align:center!important;white-space:normal!important;}
 .stop > .side > .wx .wx-historical {flex-basis:100%;white-space:normal;}
+
+/* Native UI refresh: presentation only; preserve stop grid and interaction hooks. */
+#app {gap:12px}
+.appbar,.card {border-radius:20px;box-shadow:0 3px 14px rgba(16,27,51,.045)}
+.appbar {border-radius:0 0 20px 20px}
+.stop {border-radius:16px;box-shadow:0 2px 8px rgba(16,27,51,.045)}
+.stop .title {letter-spacing:-.025em;font-weight:750}
+.stop .when,.expense-amount,.expense-total strong {font-variant-numeric:tabular-nums}
+.expense-total {border-radius:16px;padding:16px}
+.expense-total strong {font-size:26px;letter-spacing:-.035em}
+.expense-person {border-radius:12px}
+.expense-section-tabs {border-radius:15px}
+.expense-section-tabs button {border-radius:12px}
+@media(max-width:600px) {
+  .edit-overlay,.expense-overlay {align-items:flex-end;padding: max(8px,env(safe-area-inset-top,0px)) 0 0}
+  .edit-sheet,.expense-sheet {width:100%;max-height:calc(100svh - max(8px,env(safe-area-inset-top,0px)));border-radius:24px 24px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+  .card {padding:12px}
+}
+@media(prefers-reduced-motion:no-preference) { .tab,.expense-section-tabs button,.chipbtn {transition:background-color .15s ease,border-color .15s ease,color .15s ease} }
 </style>
 </head>
 <body>
