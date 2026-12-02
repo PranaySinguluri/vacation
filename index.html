@@ -1450,6 +1450,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return '<section class="card"><h2>Guest · Read only</h2><p>View the trip itinerary. Private traveler information and editing are unavailable.</p></section><div class="tabs">'+CITIES.map(function(x){return '<button class="tab" data-act="tab" data-id="'+x.id+'">'+esc(x.name)+'</button>';}).join('')+'</div><section class="card"><h2>'+esc(c.name)+'</h2>'+(!CLOUD.loaded.places?'<p>Loading itinerary…</p>':cityPlaces(c.id).map(function(p){return '<div class="row between"><div><strong>'+esc(p.name)+'</strong><div class="sub">'+esc(p.date||p.checkIn||'')+' '+esc(p.time||p.checkInTime||'')+'</div></div></div>';}).join(''))+'</section>';
   }
   function onUser(user) {
+    sunsetState.seq++;sunsetState.id='';sunsetState.status='';
     parkingState.seq++;parkingState.city='';parkingState.rows=[];parkingState.status='';
     CLOUD.unsub.forEach(function (f) { try { f(); } catch (e) {} });
     CLOUD.unsub = []; CLOUD.loaded = {}; CLOUD.members = {}; CLOUD.guest=false; CLOUD.guestListening=null; CLOUD.user = user; CLOUD.person = ''; CLOUD.flightSync='loading'; me = '';
@@ -2320,6 +2321,56 @@ if (typeof module !== 'undefined') module.exports = Core;
     var today = f.year + '-' + f.month + '-' + f.day;
     return p.date < today || (p.date === today && (!p.time || p.time <= f.hour + ':' + f.minute));
   }
+
+  var sunsetState={seq:0,id:'',status:''};
+  var publicCams=[
+    {name:'La Jolla Cove',lat:32.85,lng:-117.272,url:'https://lajollabythesea.com/webcam/'},
+    {name:'La Jolla Shores',lat:32.857,lng:-117.257,url:'https://www.ljshoreshotel.com/beach-cam/'},
+    {name:'Marine Room surf and sunset',lat:32.852,lng:-117.261,url:'https://www.marineroom.com/beach-cam/'},
+    {name:'Santa Monica Pier',lat:34.0094,lng:-118.4973,url:'https://pacpark.com/santa-monica-pier-live-cams/pier/'},
+    {name:'Santa Monica beach panorama',lat:34.0094,lng:-118.4973,url:'https://pacpark.com/santa-monica-pier-live-cams/park/'},
+    {name:'Venice Beach cameras directory',lat:33.985,lng:-118.469,url:'https://www.webcamlosangeles.com/en-US/live-webcams'},
+    {name:'Grand Canyon South Rim cameras (periodic images)',lat:36.065,lng:-112.12,url:'https://www.nps.gov/grca/learn/photosmultimedia/webcams.htm'},
+    {name:'Las Vegas Strip and Fremont directory',lat:36.115,lng:-115.172,url:'https://cityview.world/cities/las-vegas/'}
+  ];
+  function sunsetCoords(p){return !!p&&hasLL(p)&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;}
+  function nearbyCams(p){
+    if(!sunsetCoords(p))return [];
+    return publicCams.map(function(c){return Object.assign({},c,{distance:parkingDistance(p.lat,p.lng,c.lat,c.lng)});}).filter(function(c){return c.distance<=16093.44;}).sort(function(a,b){return a.distance-b.distance;}).slice(0,5);
+  }
+  function sunsetWeather(j){
+    var d=j&&j.daily,h=j&&j.hourly,c=j&&j.current;
+    var t=d&&d.sunset&&d.sunset[0];
+    if(typeof t!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(t))return null;
+    var hour=t.slice(0,13)+':00',i=h&&Array.isArray(h.time)?h.time.indexOf(hour):-1;
+    function val(v,min,max){return typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;}
+    var cloud=val(i>=0&&h.cloud_cover?h.cloud_cover[i]:null,0,100),rain=val(i>=0&&h.precipitation_probability?h.precipitation_probability[i]:null,0,100);
+    var current=val(c&&c.cloud_cover,0,100);
+    return {time:t,zone:typeof j.timezone==='string'?j.timezone:'destination local time',cloud:cloud,rain:rain,current:current};
+  }
+  function sunsetHTML(p){
+    var cams=nearbyCams(p);if(!cams.length&&!sunsetCoords(p))return '';
+    var active=sunsetState.id===p.id;
+    return '<details class="sunset-details"><summary>🌇 Sunset'+(cams.length?' · '+cams.length+' camera links':'')+'</summary>'+
+    '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
+    cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+'</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
+    (!cams.length?'<div class="sub">No catalogued camera nearby; crowd status unknown.</div>':'')+
+    '<button type="button" data-act="sunset-weather" data-id="'+esc(p.id)+'">Check today’s sunset &amp; clouds</button>'+
+    (active?'<div class="sub" role="status">'+esc(sunsetState.status)+'</div>':'')+'</details>';
+  }
+  async function checkSunset(id){
+    var p=placeById(id);if(!sunsetCoords(p))return;
+    var seq=++sunsetState.seq,owner=CLOUD.user;sunsetState.id=id;sunsetState.status='Loading destination weather…';render();
+    try{
+      var url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat+'&longitude='+p.lng+'&daily=sunset&hourly=cloud_cover,precipitation_probability&current=cloud_cover&timezone=auto&forecast_days=1';
+      var r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('weather');
+      var w=sunsetWeather(await r.json());if(!w)throw Error('missing');
+      if(seq!==sunsetState.seq||owner!==CLOUD.user)return;
+      sunsetState.status='Today '+w.time.slice(0,10)+' · sunset '+w.time.slice(11)+' ('+w.zone+') · clouds now '+(w.current===null?'unknown':w.current+'%')+' · sunset-hour clouds '+(w.cloud===null?'unknown':w.cloud+'%')+' · rain probability '+(w.rain===null?'unknown':w.rain+'%')+'. Forecast only; check camera for visibility and crowds.';
+    }catch(e){if(seq!==sunsetState.seq||owner!==CLOUD.user)return;sunsetState.status='Weather unavailable. Camera links still work if providers are online.';}
+    if(seq===sunsetState.seq&&owner===CLOUD.user)render();
+  }
+
   function stopHTML(p, i, n) {
     var h = '<li class="stop' + (ui.sel === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
       '<button type="button" class="grip" aria-label="Drag ' + esc(p.name) + ' to reorder">' + GRIP + '</button>' +
@@ -2338,6 +2389,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (ui.confirm === p.id) {
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
+    h += sunsetHTML(p);
     h += '</div>' + wxHTML(p) + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
@@ -3339,6 +3391,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (a !== 'toggle-menu') ui.menu = false;
     if (a !== 'ask') ui.confirm = null;
     if (a !== 'import') ui.msg = '';
+    if(a==='sunset-weather'){checkSunset(d.id);return;}
     if(a==='parking-sort'){var ps=document.getElementById('parking-sort'),ph=document.getElementById('parking-hours');if(ps&&['price','nearest','free'].indexOf(ps.value)>=0)parkingState.sort=ps.value;if(ph&&[0.5,1,2,3,4,6,8,12,24].indexOf(Number(ph.value))>=0)parkingState.hours=Number(ph.value);render();return;}
     if(a==='parking-search'){findParking();return;}
     if (a === 'flight-person') {
