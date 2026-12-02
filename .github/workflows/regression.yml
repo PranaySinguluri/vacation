@@ -26,3 +26,4 @@ jobs:
           node tests/google-maps-autofill.test.js
           node tests/traveler-flights.test.js
           node --test tests/parking.test.js
+          node --test tests/sunset.test.js
