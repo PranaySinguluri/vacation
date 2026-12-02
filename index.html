@@ -731,6 +731,12 @@ html { overflow-x: hidden }
 #vac-help-form{display:flex;gap:6px}#vac-help-form input{flex:1;width:0}
 #vac-help button{cursor:pointer;min-height:40px}
 @media(max-width:600px){#vac-help-panel{height:min(600px,80dvh)}}
+
+.stop > .main > .wx {position:static!important;transform:none!important;display:flex!important;width:auto!important;max-width:100%!important;margin:6px 0!important;justify-content:flex-start!important;flex-wrap:wrap!important;}
+.stop .sunset-details {overflow-wrap:anywhere;max-width:100%;}
+
+.stop > .side > .wx {position:static!important;transform:none!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;gap:3px!important;width:72px!important;max-width:100%!important;margin:6px 0!important;text-align:center!important;white-space:normal!important;}
+.stop > .side > .wx .wx-historical {flex-basis:100%;white-space:normal;}
 </style>
 </head>
 <body>
@@ -2087,7 +2093,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   function daysAhead(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso), t = new Date(); t.setHours(0, 0, 0, 0); return m ? Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - t) / 864e5) : null; }
   /* Forecasts reach 16 days ahead. Further out, show the same date last year from the weather archive. */
   function wxPlan(p) {
-    if (!p.date || !hasLL(p)) return null;
+    if (!hasLL(p)) return null;
+    if (!p.date || !p.time) return {mode:'current',key:'current|'+p.lat.toFixed(2)+','+p.lng.toFixed(2),lat:p.lat,lng:p.lng};
     var ahead = daysAhead(p.date);
     if (ahead === null) return null;
     if (ahead < 0 || !p.time) return null;
@@ -2096,7 +2103,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var day = mode === 'lastyear' ? (+p.date.slice(0, 4) - 1) + p.date.slice(4) : p.date;
     return { mode: mode, day: day, key: mode + '|' + p.lat.toFixed(2) + ',' + p.lng.toFixed(2) + '|' + day, lat: p.lat, lng: p.lng };
   }
-  function wxFresh(entry, mode) { return entry && (mode !== 'forecast' || Date.now() - entry.at < 3 * 3600e3); }
+  function wxFresh(entry, mode) { return entry && ((mode !== 'forecast' && mode !== 'current') || Date.now() - entry.at < (mode === 'current' ? 15 * 60e3 : 3 * 3600e3)); }
   function wxQueueFor(list) {
     list.forEach(function (p) {
       var w = wxPlan(p);
@@ -2109,18 +2116,19 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (wxBusy || wxDown || !wxQueue.length || typeof fetch !== 'function') return;
     var w = wxQueue.shift();
     wxBusy = true;
-    var base = w.mode === 'forecast' ? 'https://api.open-meteo.com/v1/forecast' : 'https://archive-api.open-meteo.com/v1/archive';
+    var base = (w.mode === 'forecast' || w.mode === 'current') ? 'https://api.open-meteo.com/v1/forecast' : 'https://archive-api.open-meteo.com/v1/archive';
     var url = base + '?latitude=' + w.lat + '&longitude=' + w.lng + '&start_date=' + w.day + '&end_date=' + w.day +
       '&hourly=temperature_2m,weather_code' + (w.mode === 'forecast' ? ',precipitation_probability' : '') + '&timezone=auto';
+    if(w.mode==='current') url=base+'?latitude='+w.lat+'&longitude='+w.lng+'&current=temperature_2m,weather_code&timezone=auto';
     fetch(url).then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('wx')); }).then(function (js) {
       var h = js && js.hourly, hours = {};
       if (h && h.time) h.time.forEach(function (t, i) {
         hours[+t.slice(11, 13)] = [h.temperature_2m[i], h.weather_code[i], h.precipitation_probability ? h.precipitation_probability[i] : null];
       });
-      wxCache[w.key] = { at: Date.now(), hours: hours };
+      wxCache[w.key] = { at: Date.now(), hours: hours, current: js.current || null };
       try { localStorage.setItem(WX_KEY, JSON.stringify(wxCache)); } catch (e) {}
       wxBusy = false; refreshWx(); wxNext();
-    }).catch(function () { wxBusy = false; wxDown = true; });
+    }).catch(function () { wxBusy = false; refreshWx(); wxNext(); });
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5" fill="#F4B400"/><g stroke="#F4B400" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',
@@ -2148,6 +2156,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function wxInfo(p) {
     var w = wxPlan(p);
     if (!w) return null;
+    if(w.mode==='current'){var c=wxCache[w.key]&&wxCache[w.key].current;if(!c||!Number.isFinite(c.temperature_2m))return null;var l=wxLook(c.weather_code,+String(c.time||'').slice(11,13));return {icon:l[0],label:l[1],temp:Math.round(c.temperature_2m),rain:null,tip:l[1]+'. Current local weather'};}
     var hour = toMin(p.time) !== null ? Math.floor(toMin(p.time) / 60) : null;
     if (hour === null) return null;
     var e = wxCache[w.key], row = e && e.hours && e.hours[hour];
@@ -2160,14 +2169,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function wxInner(p) {
     var x = wxInfo(p);
-    if (!x) return '';
+    if (!x) return '<small class="wx-historical">Weather unavailable</small>';
     return '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' + WX_ICONS[x.icon] + '</svg>' +
-      '<b class="wxt">' + x.temp + '°C</b>' + (wxPlan(p).mode === 'lastyear' ? '<small class="wx-historical">Last year</small>' : '');
+      '<b class="wxt">' + x.temp + '°C</b>' + (wxPlan(p).mode === 'lastyear' ? '<small class="wx-historical">Last year</small>' : wxPlan(p).mode === 'current' ? '<small class="wx-historical">Now</small>' : '');
   }
   function fmtClock(t) { var m = toMin(t), h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + (mm ? ':' + String(mm).padStart(2, '0') : '') + ' ' + (h < 12 ? 'AM' : 'PM'); }
   function wxHTML(p) {
     var x = wxInfo(p), t = wxInner(p);
-    return '<div class="wx" data-wx="' + p.id + '"' + (t ? ' title="' + esc(x.tip) + '"' : ' hidden') + '>' + t + '</div>';
+    return '<div class="wx" data-wx="' + p.id + '"' + (t ? ' title="' + esc(x ? x.tip : 'Weather unavailable') + '"' : ' hidden') + '>' + t + '</div>';
   }
   function refreshWx() {
     Array.prototype.forEach.call(document.querySelectorAll('.wx[data-wx]'), function (el) {
@@ -2349,15 +2358,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     return {time:t,zone:typeof j.timezone==='string'?j.timezone:'destination local time',cloud:cloud,rain:rain,current:current};
   }
   function sunsetHTML(p){
-    var cams=nearbyCams(p);if(!cams.length&&!sunsetCoords(p))return '';
+    var cams=nearbyCams(p);if(!cams.length)return '';
     var active=sunsetState.id===p.id;
     return '<details class="sunset-details"'+(active?' open':'')+'><summary>📹 Live'+(cams.length?' · '+cams.length+' cameras':'')+'</summary>'+
     '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
     cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+' · Watch live ↗</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
-    (!cams.length?'<div class="sub">No catalogued camera nearby; crowd status unknown.</div>':'')+
-    '<button type="button" data-act="sunset-weather" data-id="'+esc(p.id)+'">Check local weather</button>'+
-    (active?'<div class="sub" role="status">'+esc(sunsetState.status)+'</div>':'')+'</details>';
+    '</details>';
   }
+
   async function checkSunset(id){
     var p=placeById(id);if(!sunsetCoords(p))return;
     var seq=++sunsetState.seq,owner=CLOUD.user;sunsetState.id=id;sunsetState.status='Loading destination weather…';render();
@@ -2390,7 +2398,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
     h += sunsetHTML(p);
-    h += '</div>' + wxHTML(p) + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' +
+    h += '</div>' + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
       ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +

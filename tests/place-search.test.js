@@ -23,6 +23,7 @@ const location={protocol:'file:',origin:'file://',pathname:'/index.html',hash:''
 const calls=[];
 let photonFailures=1,photonEmpty=0;
 const fetchMock=async function(url){
+  if (/^https:\/\/(?:archive-api|api)\.open-meteo\.com\/v1\//.test(url)) return {ok:true,json:async()=>({current:{temperature_2m:18,weather_code:0,time:'2026-12-02T12:00'},hourly:{time:[]}})};
   calls.push(url);
   if(url.includes('photon.komoot.io')){
     if(photonFailures-->0) throw Error('Search service temporarily unavailable');
