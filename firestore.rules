@@ -95,7 +95,18 @@ service cloud.firestore {
     && short(request.resource.data.reply,1500)
     && (request.resource.data.reply == '' || exists(/databases/$(database)/documents/trips/main/chat/$(request.resource.data.reply)))
     && request.resource.data.at == request.time;
-   allow update, delete: if false;
+   allow update: if access()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+    && request.resource.data.seen is map
+    && request.resource.data.seen.keys().hasOnly(people())
+    && request.resource.data.seen.diff(resource.data.get('seen', {})).affectedKeys().size() == 1
+    && ((admin() && resource.data.by != 'P'
+      && request.resource.data.seen.diff(resource.data.get('seen', {})).affectedKeys().hasOnly(['P'])
+      && request.resource.data.seen.P == true)
+     || (member() && person() in people() && resource.data.by != person()
+      && request.resource.data.seen.diff(resource.data.get('seen', {})).affectedKeys().hasOnly([person()])
+      && request.resource.data.seen[person()] == true));
+   allow delete: if false;
   }
   match /trips/main/albums/{id} {
    allow read: if access();
