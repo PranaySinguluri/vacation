@@ -2326,7 +2326,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var publicCams=[
     {name:'La Jolla Cove',lat:32.85,lng:-117.272,url:'https://lajollabythesea.com/webcam/'},
     {name:'La Jolla Shores',lat:32.857,lng:-117.257,url:'https://www.ljshoreshotel.com/beach-cam/'},
-    {name:'Marine Room surf and sunset',lat:32.852,lng:-117.261,url:'https://www.marineroom.com/beach-cam/'},
+    {name:'Marine Room surf camera',lat:32.852,lng:-117.261,url:'https://www.marineroom.com/beach-cam/'},
     {name:'Santa Monica Pier',lat:34.0094,lng:-118.4973,url:'https://pacpark.com/santa-monica-pier-live-cams/pier/'},
     {name:'Santa Monica beach panorama',lat:34.0094,lng:-118.4973,url:'https://pacpark.com/santa-monica-pier-live-cams/park/'},
     {name:'Venice Beach cameras directory',lat:33.985,lng:-118.469,url:'https://www.webcamlosangeles.com/en-US/live-webcams'},
@@ -2351,11 +2351,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   function sunsetHTML(p){
     var cams=nearbyCams(p);if(!cams.length&&!sunsetCoords(p))return '';
     var active=sunsetState.id===p.id;
-    return '<details class="sunset-details"'+(active?' open':'')+'><summary>🌇 Sunset'+(cams.length?' · '+cams.length+' camera links':'')+'</summary>'+
+    return '<details class="sunset-details"'+(active?' open':'')+'><summary>📹 Live'+(cams.length?' · '+cams.length+' cameras':'')+'</summary>'+
     '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
     cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+'</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
     (!cams.length?'<div class="sub">No catalogued camera nearby; crowd status unknown.</div>':'')+
-    '<button type="button" data-act="sunset-weather" data-id="'+esc(p.id)+'">Check today’s sunset &amp; clouds</button>'+
+    '<button type="button" data-act="sunset-weather" data-id="'+esc(p.id)+'">Check local weather</button>'+
     (active?'<div class="sub" role="status">'+esc(sunsetState.status)+'</div>':'')+'</details>';
   }
   async function checkSunset(id){
