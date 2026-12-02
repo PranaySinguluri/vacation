@@ -1450,6 +1450,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return '<section class="card"><h2>Guest · Read only</h2><p>View the trip itinerary. Private traveler information and editing are unavailable.</p></section><div class="tabs">'+CITIES.map(function(x){return '<button class="tab" data-act="tab" data-id="'+x.id+'">'+esc(x.name)+'</button>';}).join('')+'</div><section class="card"><h2>'+esc(c.name)+'</h2>'+(!CLOUD.loaded.places?'<p>Loading itinerary…</p>':cityPlaces(c.id).map(function(p){return '<div class="row between"><div><strong>'+esc(p.name)+'</strong><div class="sub">'+esc(p.date||p.checkIn||'')+' '+esc(p.time||p.checkInTime||'')+'</div></div></div>';}).join(''))+'</section>';
   }
   function onUser(user) {
+    parkingState.seq++;parkingState.city='';parkingState.rows=[];parkingState.status='';
     CLOUD.unsub.forEach(function (f) { try { f(); } catch (e) {} });
     CLOUD.unsub = []; CLOUD.loaded = {}; CLOUD.members = {}; CLOUD.guest=false; CLOUD.guestListening=null; CLOUD.user = user; CLOUD.person = ''; CLOUD.flightSync='loading'; me = '';
     if (!user) { CLOUD.state = 'signedout'; CLOUD.admin = false; ui.admin = false; render(); return; }
@@ -2347,6 +2348,42 @@ if (typeof module !== 'undefined') module.exports = Core;
     return h;
   }
 
+  var parkingState={seq:0,city:'',target:'',rows:[],status:''};
+  function parkingDistance(lat,lng,a,b){
+    var r=Math.PI/180,x=Math.sin((a-lat)*r/2),y=Math.sin((b-lng)*r/2);
+    return 6371000*2*Math.asin(Math.sqrt(Math.min(1,x*x+Math.cos(lat*r)*Math.cos(a*r)*y*y)));
+  }
+  function parkingRows(elements,lat,lng){
+    return (Array.isArray(elements)?elements:[]).map(function(e){
+      var t=e.tags||{},p=e.center||e;
+      if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||['private','no','customers','permit','residents','delivery'].indexOf(t.access)>=0)return null;
+      return {name:t.name||'Unnamed parking',lat:p.lat,lng:p.lon,fee:t.fee||'',access:t.access||'',hours:t.opening_hours||'',charge:t.charge||'',maxstay:t.maxstay||'',type:t.parking||'',distance:parkingDistance(lat,lng,p.lat,p.lon)};
+    }).filter(Boolean).filter(function(p){return p.distance<=1609;}).sort(function(a,b){return (a.fee==='no'?0:1)-(b.fee==='no'?0:1)||a.distance-b.distance;}).slice(0,20);
+  }
+  function parkingHTML(c){
+    var stops=cityPlaces(c.id),active=parkingState.city===c.id;
+    return '<section class="card"><h3>Parking finder</h3><p class="sub">Search within 1 mile of a stop. Free-tagged parking first; verify signs and rates on arrival.</p><div class="row"><select id="parking-target" aria-label="Parking near attraction">'+stops.map(function(p){return '<option value="'+esc(p.id)+'"'+(active&&parkingState.target===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select><button type="button" data-act="parking-search"'+(!stops.length?' disabled':'')+'>Find parking</button></div>'+
+    (active?'<p class="sub" role="status">'+esc(parkingState.status)+'</p><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('parking near '+parkingState.destination)+'">Search parking in Google Maps</a>'+parkingState.rows.map(function(p){
+      return '<div class="card"><strong>'+esc(p.name)+'</strong><div class="sub">'+esc(p.fee==='no'?'Free (map tag)':p.fee==='yes'?'Paid':'Fee unknown')+' · '+(p.distance/1609.344).toFixed(2)+' mi straight-line · '+esc(p.type||'Parking')+'</div><div class="sub">'+esc([p.charge,p.hours,p.maxstay?'Max stay '+p.maxstay:'',p.access?'Access '+p.access:'Access not verified'].filter(Boolean).join(' · '))+'</div><div class="row"><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng+'">Drive</a><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+p.lat+','+p.lng+'&destination='+encodeURIComponent(parkingState.destination)+'">Walking route</a></div></div>';
+    }).join(''):'')+'</section>';
+  }
+  async function findParking(){
+    var el=document.getElementById('parking-target'),p=el&&placeById(el.value);if(!p)return;
+    var seq=++parkingState.seq,owner=CLOUD.user;
+    parkingState.city=p.city;parkingState.target=p.id;parkingState.rows=[];parkingState.destination=searchText(p);
+    if(!hasLL(p)||Math.abs(p.lat)>90||Math.abs(p.lng)>180){parkingState.status='No coordinates saved. Use the map search below.';render();return;}
+    parkingState.status='Searching parking…';render();
+    try{
+      var q='[out:json][timeout:15];nwr["amenity"="parking"](around:1609,'+p.lat+','+p.lng+');out center 100;';
+      var response=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),{credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('Unavailable');
+      var json=await response.json();
+      if(seq!==parkingState.seq||owner!==CLOUD.user)return;
+      parkingState.rows=parkingRows(json.elements,p.lat,p.lng);
+      parkingState.status=parkingState.rows.length?'Map listings, not live availability.':'No mapped public parking found.';
+    }catch(e){if(seq!==parkingState.seq||owner!==CLOUD.user)return;parkingState.status='Parking data unavailable. Try Google Maps.';}
+    if(seq===parkingState.seq&&owner===CLOUD.user)render();
+  }
   function cityTab(c) {
     var allStops = cityPlaces(c.id), list = allStops.filter(function (p) { return !p.completedAt; }), completed = allStops.filter(function (p) { return !!p.completedAt; }), h = '', route = routeURL(list);
     var sel = list.find(function (p) { return p.id === ui.sel; });
@@ -2368,6 +2405,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (list.length > 10 ? '<div class="sub">The Google Maps route covers the first 10 stops.</div>' : '') +
       '<div class="sub">Drive distances come from OpenStreetMap road routing when the page can reach it. Ones marked "estimate" are straight-line distance with a road allowance.</div></section>';
 
+    h += parkingHTML(c);
     h += shotCard(c);
 
     var ed = ui.editing ? placeById(ui.editing) : null;
@@ -3278,6 +3316,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (a !== 'toggle-menu') ui.menu = false;
     if (a !== 'ask') ui.confirm = null;
     if (a !== 'import') ui.msg = '';
+    if(a==='parking-search'){findParking();return;}
     if (a === 'flight-person') {
       if(!isPerson(d.id))return;
       ui.flightPerson=ui.flightPerson===d.id?null:d.id;
