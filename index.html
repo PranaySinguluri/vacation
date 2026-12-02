@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Vacation</title>
-<link rel="icon" type="image/jpeg" href="./vacation-icon.png">
+<link rel="icon" type="image/svg+xml" href="./vacation-favicon.svg">
 <link rel="apple-touch-icon" href="./vacation-icon.png">
 <link rel="manifest" href="./manifest.json">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pacifico&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
@@ -3164,12 +3164,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   var showAccountActivity=false;
   function activityHTML() {
     var registered=PEOPLE.filter(function(p){return Object.keys(CLOUD.members).some(function(k){return CLOUD.members[k].person===p.id;});});
-    var sessions=data.log.filter(function(l){return l.kind==='session'&&['login','logout'].indexOf(l.act)>=0;}).slice().sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});
-    var seen={}, devices=sessions.filter(function(l){if(!l.deviceId)return l.act==='login';var key=l.who+':'+l.deviceId;if(seen[key])return false;seen[key]=true;return l.act==='login';});
+    var sessions=data.log.filter(function(l){return l.kind==='session'&&l.act==='login'&&Number.isFinite(Date.parse(l.at));}).slice().sort(function(a,b){return Date.parse(b.at)-Date.parse(a.at);});
     return '<section class="card activity-page"><div class="row between"><h2>Activity</h2><button type="button" class="link" data-act="activity-back">Back</button></div>'+
-      '<button type="button" class="link" data-act="activity-accounts" aria-expanded="'+showAccountActivity+'">'+(showAccountActivity?'Hide':'Show')+' registered users &amp; devices</button>'+(showAccountActivity?'<h3>Registered travelers ('+registered.length+'/7)</h3><ul class="list">'+PEOPLE.map(function(p){return '<li><div class="main"><b>'+esc(p.name)+'</b></div><span class="sub">'+(registered.some(function(r){return r.id===p.id;})?'Registered':'Not registered')+'</span></li>';}).join('')+'</ul>'+
-      '<h3>Recorded device logins</h3><p class="sub">Last recorded sessions, not live online status.</p>'+
-      (devices.length?'<ul class="list">'+devices.map(function(l){return '<li><div class="main"><b>'+esc(person(l.who))+'</b><div class="sub">'+esc(l.text||'Unknown device')+'</div><div class="sub">'+esc(new Date(l.at).toLocaleString())+'</div></div></li>';}).join('')+'</ul>':'<p class="sub">No device logins recorded yet.</p>'):'')+expenseAuditHTML(300,false,true)+'</section>';
+      '<button type="button" class="link" data-act="activity-accounts" aria-expanded="'+showAccountActivity+'">'+(showAccountActivity?'Hide':'Show')+' registered users &amp; devices</button>'+(showAccountActivity?'<h3>Registered travelers ('+registered.length+'/7)</h3><ul class="list">'+PEOPLE.map(function(p){
+        var isRegistered=registered.some(function(r){return r.id===p.id;});
+        var logins=sessions.filter(function(l){return l.who===p.id;});
+        var label=!isRegistered?'Not registered':logins.length?new Date(logins[0].at).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Last login unavailable';
+        return '<li><div class="main">'+(isRegistered&&logins.length?'<details><summary><b>'+esc(p.name)+'</b></summary>'+logins.map(function(l){return '<div class="sub">'+esc(l.text||'Unknown device')+' · '+esc(new Date(l.at).toLocaleString())+'</div>';}).join('')+'</details>':'<b>'+esc(p.name)+'</b>')+'</div><span class="sub" style="text-align:right">'+esc(label)+'</span></li>';
+      }).join('')+'</ul>':'')+expenseAuditHTML(300,false,true)+'</section>';
   }
   function sessionDevice(){
     var id='';try{id=localStorage.getItem('vacation-device-id')||uid();localStorage.setItem('vacation-device-id',id);}catch(e){id=uid();}
