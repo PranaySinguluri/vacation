@@ -25,3 +25,4 @@ jobs:
           node tests/direct-add-stop.test.js
           node tests/google-maps-autofill.test.js
           node tests/traveler-flights.test.js
+          node --test tests/parking.test.js

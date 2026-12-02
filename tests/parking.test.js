@@ -1,0 +1,18 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const s=fs.readFileSync('index.html','utf8');const {parkingCost,parkingLimit,parkingRows,parkingSorted}=new Function(s.slice(s.indexOf('  function parkingDistance('),s.indexOf('  function parkingHTML('))+';return {parkingCost,parkingLimit,parkingRows,parkingSorted};')();
+const p=(fee,charge,distance=1,maxstay='',conditional=false)=>({fee,charge,distance,maxstay,conditional});
+test("free",()=>assert.equal(parkingCost(p('no',''),2),0));
+test("unknown",()=>assert.equal(parkingCost(p('',''),2),null));
+test("hour",()=>assert.equal(parkingCost(p('yes','$2/hour'),3),6));
+test("daily",()=>assert.equal(parkingCost(p('yes','10 USD/day'),2),10));
+test("minute",()=>assert.equal(parkingCost(p('yes','USD 0.10/min'),.5),3));
+test("conditional",()=>assert.equal(parkingCost(p('no','',1,'',true),2),null));
+test("foreign",()=>assert.equal(parkingCost(p('yes','2 CAD/hour'),2),null));
+test("ambiguous",()=>assert.equal(parkingCost(p('yes','$5'),2),null));
+test("maxstay",()=>assert.equal(parkingLimit('30 min'),0.5));
+test("nearest",()=>assert.equal(parkingSorted([p('no','',10),p('yes','$2/h',1)],'nearest',2)[0].distance,1));
+test("cheapest",()=>assert.equal(parkingSorted([p('yes','$2/h',1),p('no','',10)],'price',2)[0].distance,10));
+test("unknown last",()=>assert.equal(parkingSorted([p('yes','',1),p('yes','$2/h',10)],'price',2)[0].distance,10));
+test("free only",()=>assert.equal(parkingSorted([p('yes','',1),p('no','',10)],'free',2).length,1));
+test("duration",()=>assert.equal(parkingSorted([p('no','',1,'30 min')],'price',2).length,0));
+test("private",()=>assert.equal(parkingRows([{lat:0,lon:0,tags:{access:'private'}}],0,0).length,0));
+test("duplicate",()=>assert.equal(parkingRows([{type:'node',id:1,lat:0,lon:0},{type:'node',id:1,lat:0,lon:0}],0,0).length,1));
