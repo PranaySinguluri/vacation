@@ -756,6 +756,18 @@ html { overflow-x: hidden }
   .card {padding:12px}
 }
 @media(prefers-reduced-motion:no-preference) { .tab,.expense-section-tabs button,.chipbtn {transition:background-color .15s ease,border-color .15s ease,color .15s ease} }
+
+/* Compact itinerary: directions beside title, weather at trailing edge. */
+.stop-title-row{display:flex;align-items:center;gap:4px;min-width:0}
+.stop-title-row .title{min-width:0;flex:0 1 auto}
+.stop-title-row .map-pin-only{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;border:0;background:transparent;box-shadow:none}
+.stop > .side{min-width:0!important;width:auto!important;gap:2px!important;padding:0!important;align-self:start}
+.stop > .side > .wx{width:76px!important;margin:0!important;gap:3px!important;flex-direction:row!important;align-items:center!important;justify-content:center!important}
+.stop > .side > .wx[hidden],.stop > .side > .wx:empty{display:none!important}
+.stop > .side > .wx svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
+.stop > .side > .wx .wxt{font-size:14px!important;white-space:nowrap}
+.stop > .side > .wx .wx-historical{font-size:10px!important;flex-basis:100%}
+.stop{min-height:0!important}
 </style>
 </head>
 <body>
@@ -2402,7 +2414,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var h = '<li class="stop' + (ui.sel === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
       '<button type="button" class="grip" aria-label="Drag ' + esc(p.name) + ' to reorder">' + GRIP + '</button>' +
       '<div class="num">' + (i + 1) + '</div><div class="main">' +
-      '<button type="button" class="title" data-act="select" data-id="' + p.id + '">' + (p.kind === 'stay' ? BED : '') + esc(p.name) + '</button>' +
+      '<div class="stop-title-row"><button type="button" class="title" data-act="select" data-id="' + p.id + '">' + (p.kind === 'stay' ? BED : '') + esc(p.name) + '</button><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a></div>' +
       (p.note ? '<div class="sub">' + (p.kind === 'stay' && p.hotel ? 'Stay · ' : '') + esc(p.note) + '</div>' : '') + locLine(p) +
       (p.by ? '<div class="by">Added by ' + esc(person(p.by)) + '</div>' : '') +
       (p.date ? '<div class="when when-static ' + (p.needsBooking && !p.booked ? 'when-needed' : 'when-ready') + '">' +
@@ -2417,12 +2429,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
     h += sunsetHTML(p);
-    h += '</div>' + '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' + wxHTML(p) +
+    h += '</div>' + '<div class="side">' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
       ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +
 
-      (p.kind !== 'stay' && stayOf(p.city) ? '<div class="hovertools"><button type="button" class="link small" data-act="use-as-stay" data-id="' + p.id + '" title="Moves this into the ' + esc(stayOf(p.city).name) + ' stop and removes this one">Use as our stay</button></div>' : '') +
       '</div></li>';
     return h;
   }
