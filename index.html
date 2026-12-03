@@ -835,6 +835,17 @@ body:has(#chat-page) .hero{display:none}
 #chat-page #vac-help-panel{gap:4px;padding-top:4px}
 #chat-page .chat-image{display:block;max-width:100%;max-height:220px;border-radius:10px;object-fit:contain}#chat-attach{border:0;background:transparent;color:var(--primary);font-size:22px;padding:0 5px}#chat-file[hidden]{display:none!important}
 .chat-seen{display:flex;justify-content:flex-end;gap:0;clear:both;margin-top:2px}.chat-seen i{font-size:7px;line-height:1;font-weight:600;font-style:normal;border-radius:50%;width:11px;height:11px;flex:0 0 11px;display:grid;place-items:center;background:#d6d9df;color:#414854;box-shadow:0 0 0 1px #fff}.chat-seen i+i{margin-left:-1px}
+body:has(#chat-page){overflow:hidden;overscroll-behavior:none;padding-bottom:0}
+body:has(#chat-page) #release-version{display:none}
+body:has(#chat-page) .vac-bottom{bottom:var(--chat-keyboard,0px)}
+#chat-page{position:fixed;top:calc(var(--chat-top,0px) + env(safe-area-inset-top,0px));bottom:calc(var(--chat-keyboard,0px) + 63px + env(safe-area-inset-bottom,0px));left:0;right:0;overflow:hidden;display:flex;flex-direction:column}
+#chat-page #vac-help{flex:1;min-height:0;display:flex;flex-direction:column}
+#chat-page #vac-help-panel{flex:1;height:auto;min-height:0;max-height:none;box-sizing:border-box;padding:4px 12px 6px;overflow:hidden}
+#chat-page #vac-help-messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#chat-page #vac-help-messages::before{content:"";flex:1 0 0px}
+#chat-page #vac-help-messages p{flex-shrink:0}
+#chat-page #vac-help-form{flex-shrink:0;margin:0}
+#chat-page #vac-help-panel>small:empty{display:none}
 </style>
 </head>
 <body>
@@ -3392,6 +3403,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','tab','chat',ui.tab==='chat'],['Profile','tab','profile',ui.tab==='profile'||ui.tab==='activity']];
     return '<nav class="vac-bottom" aria-label="Main navigation">'+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
   }
+  function syncChatViewport(){var v=window.visualViewport,active=!!document.getElementById('chat-page');document.documentElement.style.setProperty('--chat-keyboard',active&&v?Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px':'0px');document.documentElement.style.setProperty('--chat-top',active&&v?Math.max(0,v.offsetTop)+'px':'0px');}
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',syncChatViewport);window.visualViewport.addEventListener('scroll',syncChatViewport);}
+  window.addEventListener('resize',syncChatViewport);
   function render() {
     if(CLOUD.guest){syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
     syncHelp(!CLOUD.on || (CLOUD.state === 'ready' && allLoaded()));
@@ -3486,6 +3500,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if(chatPage){chatPage.appendChild(helpRoot);helpRoot.hidden=false;helpRoot.querySelector('#vac-help-toggle').click();}
       else{chatPanel.hidden=true;helpRoot.hidden=true;}
     }
+    syncChatViewport();
     var unreadBadge=document.querySelector('.chat-count'),oldBadge=document.querySelector('#vac-help-toggle span');if(unreadBadge&&oldBadge)unreadBadge.textContent=oldBadge.textContent;
     if (c) fetchLegs(cityPlaces(c.id));
     if (c) wxQueueFor(cityPlaces(c.id));
