@@ -847,6 +847,12 @@ body:has(#chat-page) .vac-bottom{bottom:var(--chat-keyboard,0px)}
 #chat-page #vac-help-form{flex-shrink:0;margin:0}
 #chat-page #vac-help-panel>small:empty{display:none}
 .vac-bottom .chat-count:not(:empty){top:0;left:calc(50% + 5px);min-width:16px;height:16px;box-sizing:border-box;display:grid;place-items:center;padding:0 4px;border-radius:10px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;line-height:1;border:1px solid var(--surface);pointer-events:none}
+body:has(#chat-page){scrollbar-width:none}
+body:has(#chat-page)::-webkit-scrollbar,#chat-page #vac-help-messages::-webkit-scrollbar{display:none;width:0;height:0}
+body:has(#chat-page):has(#vac-help-form input:focus) .vac-bottom{visibility:hidden;pointer-events:none}
+body:has(#chat-page):has(#vac-help-form input:focus) #chat-page{bottom:var(--chat-keyboard,0px)}
+#chat-page #vac-help-form input:focus{outline:none;box-shadow:none;border:0}
+#chat-page #vac-help-form button[type=submit]{border:0;box-shadow:none}
 </style>
 </head>
 <body>
