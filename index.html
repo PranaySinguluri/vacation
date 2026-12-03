@@ -1705,8 +1705,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var haveE = {}, haveP = {};
     data.expenses.forEach(function (e) { haveE[e.id] = 1; });
     data.payments.forEach(function (p) { haveP[p.id] = 1; });
-    (inc.expenses || []).forEach(function (e) { if (validExpense(e) && !haveE[e.id] && !dead[e.id]) { data.expenses.push(cleanExpense(e)); count.expenses++; } });
-    (inc.payments || []).forEach(function (p) { if (validPayment(p) && !haveP[p.id] && !dead[p.id]) data.payments.push(cleanPayment(p)); });
+    (inc.expenses || []).forEach(function (e) { if (validExpense(e) && !haveE[e.id] && !dead[e.id]) { data.expenses.push(cleanExpense(e)); haveE[e.id]=1; count.expenses++; } });
+    (inc.payments || []).forEach(function (p) { if (validPayment(p) && !haveP[p.id] && !dead[p.id]) { data.payments.push(cleanPayment(p)); haveP[p.id]=1; } });
     data.expenses = data.expenses.filter(function (e) { return !dead[e.id]; });
     data.payments = data.payments.filter(function (p) { return !dead[p.id]; });
     save();
@@ -2737,7 +2737,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if(!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw))return null;
     var parts=raw.split('.'),cents=Number(parts[0])*100+
       Number((parts[1]||'').padEnd(2,'0'));
-    return Number.isSafeInteger(cents)&&cents>0?cents:null;
+    return Number.isSafeInteger(cents)&&cents>0&&cents<=100000000?cents:null;
   }
   function validExpenseDate(text) {
     var v=String(text||''),m=/^(20\d{2})-(\d{2})-(\d{2})$/.exec(v);
@@ -3611,9 +3611,12 @@ if (typeof module !== 'undefined') module.exports = Core;
       save();
     }
     else if (a === 'expense-settle') {
+      if(CLOUD.on&&(CLOUD.state!=='ready'||!isPerson(me)||(!ui.admin&&d.from!==me)))return;
       var amt=Number(d.amount);
       if(!isPerson(d.from)||!isPerson(d.to)||d.from===d.to||!Number.isSafeInteger(amt)||amt<=0)return;
       if(!window.confirm('Record '+Core.fmt(amt)+' paid by '+person(d.from)+' to '+person(d.to)+'? Only confirm after the payment happened.'))return;
+      var current=Core.settle(Core.balances({people:PEOPLE,expenses:data.expenses,payments:data.payments}));
+      if(!current.some(function(p){return p.from===d.from&&p.to===d.to&&p.amount===amt;})){ui.msg='Balances changed. Review the updated settlement before recording payment.';render();return;}
       data.payments.push(stamp({id:uid(),from:d.from,to:d.to,amount:amt,date:today()}));
       logIt('settled',person(d.from)+' paid '+person(d.to)+' '+Core.fmt(amt));var pl=data.log[data.log.length-1];pl.kind='expense';pl.involved=[d.from,d.to];save();
     }
