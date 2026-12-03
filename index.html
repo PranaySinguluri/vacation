@@ -1265,7 +1265,9 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   var ui = { routeOpen: false, tab: 'sd', menu: false, shot: null, albumEdit: null, undoOrder: null, linkOpen: null, linkEdit: null, showLog: false, adding: false, admin: false, adminOpen: false, share: false, sel: null, editing: null, editingExp: null, locFor: null, confirm: null, msg: '', importText: '', flightPerson: null, flightEditing: false, flightDraft: null, flightOCR: null, flightMsg: '' };
   try { ui.admin = sessionStorage.getItem(ADMIN_KEY) === '1'; } catch (e) {}
-  /* Always open on San Diego; switching tabs still works during the session. */
+  function restoreNavigation(){try{var saved=JSON.parse(sessionStorage.getItem('vacation.navigation')||'{}');if(cityById(saved.tab)||['costs','photos','chat','profile'].includes(saved.tab))ui.tab=saved.tab;return cityById(saved.city)?saved.city:null;}catch(e){return null;}}
+  function persistNavigation(){try{sessionStorage.setItem('vacation.navigation',JSON.stringify({tab:ui.tab==='activity'?'profile':ui.tab,city:cityById(ui.tab)?ui.tab:lastTripTab}));}catch(e){}}
+
 
   function save() {
     if(CLOUD.guest)return;
@@ -3413,7 +3415,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     form.onsubmit=function(e){e.preventDefault();var value=input.value.trim();if(!value||send.disabled||helpRoot!==root)return;send.disabled=true;status.textContent='Sending…';fs.addDoc(col,{uid:owner,by:CLOUD.person|| (CLOUD.admin?'P':''),text:value,reply:reply?reply.id:'',at:fs.serverTimestamp()}).then(function(){if(helpRoot===root){input.value='';selectReply(null);status.textContent='';}}).catch(function(){if(helpRoot===root)status.textContent='Message not sent. Retry.';}).finally(function(){send.disabled=false;});};
   }
 
-  var lastTripTab=null;
+  var lastTripTab=restoreNavigation();
   function bottomNav(){
     var icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/>','<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4z"/>','<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'];
     var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','tab','chat',ui.tab==='chat'],['Profile','tab','profile',ui.tab==='profile'||ui.tab==='activity']];
@@ -3425,6 +3427,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function render() {
     if(CLOUD.guest){syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
     syncHelp(!CLOUD.on || (CLOUD.state === 'ready' && allLoaded()));
+    persistNavigation();
     pendingRender = false;
     if ((!CLOUD.on || (CLOUD.state === 'ready' && allLoaded() && data.places.length)) && ensureBookings()) save();
     var u = CLOUD.on ? CLOUD.user : null, initial = (u && (u.displayName || u.email || '?').charAt(0).toUpperCase()) || '?';
