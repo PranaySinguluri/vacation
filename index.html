@@ -3404,9 +3404,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','tab','chat',ui.tab==='chat'],['Profile','tab','profile',ui.tab==='profile'||ui.tab==='activity']];
     return '<nav class="vac-bottom" aria-label="Main navigation">'+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
   }
-  function syncChatViewport(){var v=window.visualViewport,active=!!document.getElementById('chat-page');document.documentElement.style.setProperty('--chat-keyboard',active&&v?Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px':'0px');document.documentElement.style.setProperty('--chat-top',active&&v?Math.max(0,v.offsetTop)+'px':'0px');}
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',syncChatViewport);window.visualViewport.addEventListener('scroll',syncChatViewport);}
-  window.addEventListener('resize',syncChatViewport);
+  function syncChatViewport(){if(!document.documentElement||!document.documentElement.style||!document.documentElement.style.setProperty)return;var v=window.visualViewport,active=!!document.getElementById('chat-page');document.documentElement.style.setProperty('--chat-keyboard',active&&v?Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px':'0px');document.documentElement.style.setProperty('--chat-top',active&&v?Math.max(0,v.offsetTop)+'px':'0px');}
+  if(window.visualViewport&&window.visualViewport.addEventListener){window.visualViewport.addEventListener('resize',syncChatViewport);window.visualViewport.addEventListener('scroll',syncChatViewport);}
+  if(window.addEventListener)window.addEventListener('resize',syncChatViewport);
   function render() {
     if(CLOUD.guest){syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
     syncHelp(!CLOUD.on || (CLOUD.state === 'ready' && allLoaded()));
