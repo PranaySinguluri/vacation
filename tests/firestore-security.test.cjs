@@ -59,7 +59,7 @@ test('Trip wallet authorization',async()=>{
  } finally {await env.cleanup();}
 });
 
-test('Authenticated seven-traveler chat realtime integration', {timeout:90000}, async()=>{
+test('Authenticated seven-traveler chat realtime integration', {timeout:180000}, async()=>{
  const {onSnapshot,query,orderBy,limit,serverTimestamp,FieldPath,disableNetwork,enableNetwork}=require('firebase/firestore');
  const assert=require('node:assert/strict');
  const env=await initializeTestEnvironment({projectId:'demo-trip-wallet',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
@@ -76,10 +76,29 @@ test('Authenticated seven-traveler chat realtime integration', {timeout:90000}, 
  const send=(id,key,text,reply='',media)=>setDoc(doc(clients[id],'trips/main/chat/'+key),{uid:'test-'+id,by:id,text,reply,at:serverTimestamp(),...(media?{media}:{})});
  await Promise.all(ids.map(id=>assertSucceeds(send(id,'msg-'+id,'Hello '+id))));
  await wait(()=>ids.every(id=>views[id]?.length===7));
- await Promise.all(ids.filter(id=>id!=='A').map(id=>assertSucceeds(updateDoc(doc(clients[id],'trips/main/chat/msg-A'),new FieldPath('seen',id),true))));
- await wait(()=>ids.every(id=>Object.keys(views[id].find(m=>m.id==='msg-A')?.seen||{}).length===6));
- await assertFails(updateDoc(doc(clients.A,'trips/main/chat/msg-A'),new FieldPath('seen','A'),true));
- await assertFails(updateDoc(doc(clients.D,'trips/main/chat/msg-A'),new FieldPath('seen','A'),true));
+ // Every sender/reader pair, including concurrent receipts and all viewer snapshots.
+ for(const sender of ids){
+   const ref=id=>doc(clients[id],'trips/main/chat/msg-'+sender);
+   const readers=ids.filter(id=>id!==sender);
+   await assertFails(updateDoc(ref(sender),new FieldPath('seen',sender),true));
+   for(const reader of readers){
+     await assertFails(updateDoc(ref(reader),new FieldPath('seen',sender),true));
+     await assertFails(updateDoc(ref(reader),new FieldPath('seen',reader),false));
+   }
+   await Promise.all(readers.map(reader=>assertSucceeds(updateDoc(ref(reader),new FieldPath('seen',reader),true))));
+   await wait(()=>ids.every(viewer=>{
+     const seen=views[viewer]?.find(m=>m.id==='msg-'+sender)?.seen||{};
+     return Object.keys(seen).length===6&&readers.every(reader=>seen[reader]===true)&&!(sender in seen);
+   }));
+   for(const viewer of ids){
+     const snap=await assertSucceeds(getDoc(ref(viewer)));
+     assert.deepEqual(Object.keys(snap.data().seen).sort(),readers.slice().sort());
+   }
+   for(const reader of readers){
+     await assertFails(updateDoc(ref(reader),new FieldPath('seen',reader),false));
+     await assertFails(updateDoc(ref(reader),{text:'tampered'}));
+   }
+ }
  await disableNetwork(clients.S);
  await assertSucceeds(send('D','reply','Reply','msg-A'));
  await assertSucceeds(send('H','photo','Image','','data:image/jpeg;base64,AAAA'));
