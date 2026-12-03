@@ -2558,6 +2558,10 @@ if (typeof module !== 'undefined') module.exports = Core;
       return (x===null?Infinity:x)-(y===null?Infinity:y)||a.distance-b.distance;
     });
   }
+  function parkingMapsURL(p){
+    var valid=hasLL(p)&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
+    return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('parking near '+(valid?p.lat+','+p.lng:searchText(p)));
+  }
   function parkingHTML(c){
     var stops=cityPlaces(c.id),active=parkingState.city===c.id;
     return '<section class="card"><h3>Parking finder</h3><p class="sub">Search within 1 mile of a stop. Free-tagged parking first; verify signs and rates on arrival.</p><div class="row"><select id="parking-target" aria-label="Parking near attraction">'+stops.map(function(p){return '<option value="'+esc(p.id)+'"'+(active&&parkingState.target===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select><button type="button" data-act="parking-search"'+(!stops.length?' disabled':'')+'>Find parking</button></div>'+
@@ -2603,7 +2607,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (list.length > 10 ? '<div class="sub">The Google Maps route covers the first 10 stops.</div>' : '') +
       '<div class="sub">Drive distances come from OpenStreetMap road routing when the page can reach it. Ones marked "estimate" are straight-line distance with a road allowance.</div></section>';
 
-    h += parkingHTML(c);
+
     h += shotCard(c);
 
     var ed = ui.editing ? placeById(ui.editing) : null;
@@ -3535,7 +3539,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (a !== 'import') ui.msg = '';
     if(a==='sunset-weather'){checkSunset(d.id);return;}
     if(a==='parking-sort'){var ps=document.getElementById('parking-sort'),ph=document.getElementById('parking-hours');if(ps&&['price','nearest','free'].indexOf(ps.value)>=0)parkingState.sort=ps.value;if(ph&&[0.5,1,2,3,4,6,8,12,24].indexOf(Number(ph.value))>=0)parkingState.hours=Number(ph.value);render();return;}
-    if(a==='stop-parking'){findParking(d.id);var target=document.getElementById('parking-target');if(target)target.scrollIntoView({block:'center'});return;}
+    if(a==='stop-parking'){var stop=placeById(d.id);if(stop)window.open(parkingMapsURL(stop),'_blank','noopener,noreferrer');return;}
     if(a==='parking-search'){findParking();return;}
     if (a === 'flight-person') {
       if(!isPerson(d.id))return;

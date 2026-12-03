@@ -16,3 +16,9 @@ test("free only",()=>assert.equal(parkingSorted([p('yes','',1),p('no','',10)],'f
 test("duration",()=>assert.equal(parkingSorted([p('no','',1,'30 min')],'price',2).length,0));
 test("private",()=>assert.equal(parkingRows([{lat:0,lon:0,tags:{access:'private'}}],0,0).length,0));
 test("duplicate",()=>assert.equal(parkingRows([{type:'node',id:1,lat:0,lon:0},{type:'node',id:1,lat:0,lon:0}],0,0).length,1));
+const parkingMapsURL=new Function('hasLL','searchText',s.slice(s.indexOf('  function parkingMapsURL('),s.indexOf('  function parkingHTML('))+';return parkingMapsURL;')(p=>p.lat!=null&&p.lng!=null,p=>p.name+', '+p.city);
+test('parking coordinates',()=>assert.equal(new URL(parkingMapsURL({lat:32.75,lng:-117.2})).searchParams.get('query'),'parking near 32.75,-117.2'));
+test('parking fallback',()=>assert.equal(new URL(parkingMapsURL({name:"Annie’s Canyon & Trail",city:'San Diego'})).searchParams.get('query'),'parking near Annie’s Canyon & Trail, San Diego'));
+test('invalid coordinates fallback',()=>assert.equal(new URL(parkingMapsURL({lat:91,lng:0,name:'Stop',city:'LA'})).searchParams.get('query'),'parking near Stop, LA'));
+test('no parking finder in city rendering',()=>assert.ok(!s.includes('h += parkingHTML(c)')));
+test('parking opens direct map',()=>assert.ok(s.includes("window.open(parkingMapsURL(stop),'_blank','noopener,noreferrer')")));
