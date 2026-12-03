@@ -128,11 +128,25 @@ test('delete expense removes record',()=>{
   h.act('expense-delete',{id:'timeline'});
   assert.ok(!h.data.expenses.some(e=>e.id==='timeline'));
 });
-test('settle up records payment',()=>{
-  const count=h.data.payments.length;
-  h.act('expense-settle',{from:r,to:p,amount:'100'});
-  assert.equal(h.data.payments.length,count+1);
-  assert.equal(h.data.payments.at(-1).amount,100);
+test('settle up records valid payment and rejects duplicate or stale amount',()=>{
+  const previousExpenses=h.data.expenses.slice(), previousPayments=h.data.payments.slice();
+  try {
+    h.data.expenses.splice(0,h.data.expenses.length,{id:'settle-fixture',amount:200,paidBy:p,split:[p,r],desc:'Test debt'});
+    h.data.payments.splice(0,h.data.payments.length);
+    h.setMe(r);
+    h.act('expense-settle',{from:r,to:p,amount:'101'});
+    assert.equal(h.data.payments.length,0);
+    h.act('expense-settle',{from:r,to:p,amount:'100'});
+    assert.equal(h.data.payments.length,1);
+    assert.equal(h.data.payments.at(-1).amount,100);
+    h.act('expense-settle',{from:r,to:p,amount:'100'});
+    assert.equal(h.data.payments.length,1);
+    assert.ok(Object.values(Core.balances({people:h.PEOPLE,expenses:h.data.expenses,payments:h.data.payments})).every(v=>v===0));
+  } finally {
+    h.data.expenses.splice(0,h.data.expenses.length,...previousExpenses);
+    h.data.payments.splice(0,h.data.payments.length,...previousPayments);
+    h.setMe(p);
+  }
 });
 test('all-person expense ledger shows every paid-by name and no settlement UI',()=>{
   h.ui.tab='costs';h.setMe(p);
