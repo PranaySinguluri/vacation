@@ -58,3 +58,38 @@ test('Trip wallet authorization',async()=>{
  await assertFails(getDoc(doc(a,path('expenses','e'))));
  } finally {await env.cleanup();}
 });
+
+test('Authenticated seven-traveler chat realtime integration', {timeout:90000}, async()=>{
+ const {onSnapshot,query,orderBy,limit,serverTimestamp,FieldPath,disableNetwork,enableNetwork}=require('firebase/firestore');
+ const assert=require('node:assert/strict');
+ const env=await initializeTestEnvironment({projectId:'demo-trip-wallet',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+ const ids=['A','D','H','M','P','R','S'], clients={}, views={}, stops=[];
+ const wait=async(fn)=>{const end=Date.now()+15000;while(!fn()){if(Date.now()>end)throw Error('Realtime snapshot timed out');await new Promise(r=>setTimeout(r,50));}};
+ try{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async c=>{for(const id of ids)await setDoc(doc(c.firestore(),'trips/main/members/test-'+id),{person:id});});
+ for(const id of ids){
+ const db=clients[id]=env.authenticatedContext('test-'+id,{email:id+'@example.com',email_verified:true}).firestore();
+ stops.push(onSnapshot(query(collection(db,'trips/main/chat'),orderBy('at','desc'),limit(100)),snap=>{views[id]=snap.docs.map(d=>({id:d.id,...d.data()}));}));
+ }
+ await wait(()=>ids.every(id=>views[id]?.length===0));
+ const send=(id,key,text,reply='',media)=>setDoc(doc(clients[id],'trips/main/chat/'+key),{uid:'test-'+id,by:id,text,reply,at:serverTimestamp(),...(media?{media}:{})});
+ await Promise.all(ids.map(id=>assertSucceeds(send(id,'msg-'+id,'Hello '+id))));
+ await wait(()=>ids.every(id=>views[id]?.length===7));
+ await Promise.all(ids.filter(id=>id!=='A').map(id=>assertSucceeds(updateDoc(doc(clients[id],'trips/main/chat/msg-A'),new FieldPath('seen',id),true))));
+ await wait(()=>ids.every(id=>Object.keys(views[id].find(m=>m.id==='msg-A')?.seen||{}).length===6));
+ await assertFails(updateDoc(doc(clients.A,'trips/main/chat/msg-A'),new FieldPath('seen','A'),true));
+ await assertFails(updateDoc(doc(clients.D,'trips/main/chat/msg-A'),new FieldPath('seen','A'),true));
+ await disableNetwork(clients.S);
+ await assertSucceeds(send('D','reply','Reply','msg-A'));
+ await assertSucceeds(send('H','photo','Image','','data:image/jpeg;base64,AAAA'));
+ await wait(()=>views.A?.length===9);
+ await enableNetwork(clients.S);
+ await wait(()=>ids.every(id=>views[id]?.length===9));
+ assert.equal(views.S.find(m=>m.id==='reply').reply,'msg-A');
+ assert.equal(views.S.find(m=>m.id==='photo').media,'data:image/jpeg;base64,AAAA');
+ const guest=env.authenticatedContext('guest',{email:'guest@example.com',email_verified:true}).firestore();
+ await assertFails(getDocs(collection(guest,'trips/main/chat')));
+ await assertFails(setDoc(doc(guest,'trips/main/chat/guest'),{uid:'guest',by:'A',text:'No',reply:'',at:serverTimestamp()}));
+ }finally{stops.forEach(stop=>stop());await env.cleanup();}
+});
