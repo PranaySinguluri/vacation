@@ -89,7 +89,7 @@ service cloud.firestore {
    allow read: if access();
    allow create: if access() && request.resource.data.keys().hasAll(['uid','by','text','reply','at'])
     && request.resource.data.keys().hasOnly(['uid','by','text','reply','at','media'])
-    && ( !('media' in request.resource.data) || (request.resource.data.media is string && request.resource.data.media.matches('chat/' + request.auth.uid + '/[A-Za-z0-9_-]+') && request.resource.data.text == 'Image'))
+    && ( !('media' in request.resource.data) || (request.resource.data.media is string && request.resource.data.media.size() <= 200000 && request.resource.data.media.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}') && request.resource.data.text == 'Image'))
     && request.resource.data.uid == request.auth.uid
     && (actor(request.resource.data.by) || (admin() && request.resource.data.by == 'P'))
     && short(request.resource.data.text,1000) && request.resource.data.text.size() > 0
