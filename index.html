@@ -784,7 +784,7 @@ body:has(.vac-bottom) #vac-help-toggle{display:none!important}
 body:has(.vac-bottom) #vac-help{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
 .stop{min-height:116px;height:auto!important;align-items:start!important}
 .stop .main{min-width:0}
-.stop .side{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:56px}
+.stop .side{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:56px}
 .stop > .side > .wx{width:auto!important;white-space:nowrap!important;flex-wrap:nowrap!important;margin:0!important;gap:2px!important}
 .stop .wx .wxt{font-size:12px}
 .stop .when{white-space:normal;overflow-wrap:normal}
@@ -793,6 +793,7 @@ body:has(.vac-bottom) #vac-help{bottom:calc(70px + env(safe-area-inset-bottom,0p
 .stop .sunset-details{margin:0}
 .stop .sunset-details[open]{flex-basis:100%}
 .tabs .tab[data-id=photos],.tabs .tab[data-id=costs]{display:none}
+.stop .side .map-pin-only{display:flex!important;align-items:center;justify-content:center;padding:0!important;margin:0!important;border:0!important;background:none!important;color:var(--primary);width:24px!important;height:24px!important;min-height:0!important;line-height:1}.stop .side .map-pin-only svg{display:block;flex:none}.stop > .side > .wx{padding:0!important;line-height:1!important;min-height:0!important}
 </style>
 </head>
 <body>
@@ -2454,7 +2455,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
     h += '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">🚗 Parking</button>'+sunsetHTML(p)+'</div>';
-    h += '</div>' + '<div class="side">' + '<a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' + wxHTML(p) +
+    h += '</div>' + '<div class="side">' + '<a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></a>' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
       ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +
