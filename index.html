@@ -1805,7 +1805,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var pendingRender = false, drag = null;
   function typing() { var a = document.activeElement; return !!(a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
-  function interactionBusy() { return typing() || !!drag || !!ui.adding || !!ui.editing || !!ui.editingExp || !!ui.flightEditing; }
+  function interactionBusy() { return typing() || !!drag || !!ui.adding || !!ui.editing || !!ui.editingExp || !!ui.flightEditing || !!expenseFormOpen; }
   function softRender() { if (interactionBusy()) pendingRender = true; else render(); }
   app.addEventListener('focusout', function () { setTimeout(function () { if (pendingRender && !interactionBusy()) render(); }, 0); });
 
@@ -2765,10 +2765,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var expenseCategoryFilter = 'All';
   var expenseFormOpen = false;
-  var editingSharedExpense = null;
+  var editingSharedExpense = null, expenseEditBaseline = null;
   function expenseAuditEntries() {
     return data.log.filter(function(l){
-      return l.kind==='expense' && ['added','edited','removed'].indexOf(l.act)>=0;
+      return l.kind==='expense' && ['added','edited','removed','settled'].indexOf(l.act)>=0;
     }).slice().sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});
   }
   function expenseAuditHTML(max, all, itinerary, paidDetails) {
@@ -3595,6 +3595,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if(a!=='expense-close'&&CLOUD.on&&(CLOUD.state!=='ready'||!isPerson(me))){ui.msg='Sign in as a traveler to record shared expenses.';render();return;}
       if(a==='expense-edit'&&!data.expenses.some(function(e){return e.id===d.id;}))return;
       editingSharedExpense=a==='expense-edit'?d.id:null;
+      expenseEditBaseline=editingSharedExpense?stable(body(data.expenses.find(function(e){return e.id===editingSharedExpense;}))):null;
       expenseFormOpen=a!=='expense-close';
       render();return;
     }
@@ -4168,7 +4169,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       if(CLOUD.on && CLOUD.state!=='ready')return fail('Shared expenses are not synced yet. Wait for sign-in and try again.');
       var item={id:uid(),amount:amt,paidBy:payer,category:category,currency:'USD',date:date,split:split,merchant:'',desc:description,time:'',quantity:'',unit:'',unitPrice:''};
       var existing=editingSharedExpense&&data.expenses.find(function(e){return e.id===editingSharedExpense;});
-      if(editingSharedExpense&&!existing)return fail('That expense no longer exists. Refresh and try again.');
+      if(editingSharedExpense&&!existing)return fail('That expense no longer exists. Close the form and try again.');
+      if(existing&&expenseEditBaseline!==stable(body(existing)))return fail('Another traveler changed this expense. Close and reopen it before editing.');
       if(form.dataset)form.dataset.expenseSaved='1';
       if(existing){
         var originalId=existing.id,oldInvolved=(existing.split||[]).concat([existing.paidBy]);
