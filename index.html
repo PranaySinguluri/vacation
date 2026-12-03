@@ -855,6 +855,7 @@ body:has(#chat-page):has(#vac-help-form input:focus) #chat-page{bottom:var(--cha
 #chat-page #vac-help-form button[type=submit]{border:0;box-shadow:none}
 .chat-date{align-self:center;font-size:10px;opacity:.65;margin:8px 0 3px;flex-shrink:0}.chat-paste-preview{display:flex;align-items:center;gap:8px;padding:8px;flex-shrink:0}.chat-paste-preview img{max-width:100px;max-height:80px;object-fit:contain;border-radius:8px}.chat-paste-preview button{font-size:12px;padding:6px 10px;border-radius:12px}
 .chat-photo-dialog{border:0;border-radius:12px;padding:12px;background:#161616;color:white;max-width:94vw;max-height:90vh}.chat-photo-dialog::backdrop{background:#000b}.chat-photo-dialog img{display:block;max-width:85vw;max-height:75vh;object-fit:contain}.chat-photo-dialog button{display:block;margin:8px auto 0}.chat-seen{cursor:pointer}
+.route-compact{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin-top:8px}.route-compact button{white-space:nowrap}.route-sheet{max-height:85vh;overflow:auto}.route-sheet .city-toolbar-secondary{display:flex;gap:8px;flex-wrap:wrap}.route-sheet .sketch{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1261,7 +1262,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var legCache = {};
   try { legCache = JSON.parse(localStorage.getItem(LEGS_KEY) || '{}') || {}; } catch (e) {}
 
-  var ui = { tab: 'sd', menu: false, shot: null, albumEdit: null, undoOrder: null, linkOpen: null, linkEdit: null, showLog: false, adding: false, admin: false, adminOpen: false, share: false, sel: null, editing: null, editingExp: null, locFor: null, confirm: null, msg: '', importText: '', flightPerson: null, flightEditing: false, flightDraft: null, flightOCR: null, flightMsg: '' };
+  var ui = { routeOpen: false, tab: 'sd', menu: false, shot: null, albumEdit: null, undoOrder: null, linkOpen: null, linkEdit: null, showLog: false, adding: false, admin: false, adminOpen: false, share: false, sel: null, editing: null, editingExp: null, locFor: null, confirm: null, msg: '', importText: '', flightPerson: null, flightEditing: false, flightDraft: null, flightOCR: null, flightMsg: '' };
   try { ui.admin = sessionStorage.getItem(ADMIN_KEY) === '1'; } catch (e) {}
   /* Always open on San Diego; switching tabs still works during the session. */
 
@@ -1744,10 +1745,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     return '<span class="line"></span><span><b>' + fmtMi(l.mi) + '</b> · about ' + fmtMin(l.min) + ' drive' + (l.road ? '' : ' <span class="est" title="Straight-line distance with a road allowance">estimate</span>') + '</span>' +
       (warn ? '<span class="warn">' + esc(warn) + '</span>' : '');
   }
-  function totalText(list) {
+  function totalText(list, compact) {
     var mi = 0, min = 0, n = 0;
     for (var i = 1; i < list.length; i++) { var l = leg(list[i - 1], list[i]); if (l) { mi += l.mi; min += l.min; n++; } }
-    return n ? 'Driving in this order: about ' + fmtMi(mi) + ' and ' + fmtMin(min) + ' in total' : '';
+    return n ? (compact ? fmtMi(mi)+' · '+fmtMin(min) : 'Driving in this order: about ' + fmtMi(mi) + ' and ' + fmtMin(min) + ' in total') : '';
   }
   function refreshLegs() {
     Array.prototype.forEach.call(document.querySelectorAll('.leg[data-a]'), function (el) {
@@ -1755,7 +1756,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (a && b) el.innerHTML = legHTML(a, b, el.dataset.na, el.dataset.nb);
     });
     var tot = document.getElementById('route-total');
-    if (tot && cityById(ui.tab)) tot.textContent = totalText(cityPlaces(ui.tab));
+    if (tot && cityById(ui.tab)) tot.textContent = totalText(cityPlaces(ui.tab).filter(function(p){return !p.completedAt;}),true);
   }
   /* Real road distance and time from the free OSRM routing service, when the page can reach it. */
   var routeDown = false, tried = {};
@@ -2594,9 +2595,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     h += '<section class="card cityhead"><div class="row between"><div><h2>' + esc(c.name) + '</h2><div class="sub">' + list.length + (list.length === 1 ? ' stop' : ' stops') + ' · drag the handle to change the order</div></div>' +
       '<div class="city-toolbar"><div class="city-toolbar-main"><button type="button" class="primary" data-act="add-stop" aria-expanded="' + !!(ui.adding || ui.editing) + '">+ Add stop</button>' +
       '<label class="btn shotbtn"><input type="file" id="shot-city" accept="image/*" hidden>Add from screenshot</label></div>' +
-      '<div class="city-toolbar-secondary">' +
+      '</div></div><div class="route-compact"><span id="route-total">'+totalText(list,true)+'</span><button type="button" class="link" data-act="open-route">View route</button></div></section>' + (ui.routeOpen ? '<div class="edit-overlay route-overlay"><section class="edit-sheet route-sheet" role="dialog" aria-modal="true" aria-label="Route overview"><div class="row between"><h3>Route overview</h3><button type="button" data-act="close-route" aria-label="Close route">✕</button></div><div class="city-toolbar-secondary">' +
       (list.length > 2 ? '<button type="button" data-act="optimize">Shortest order</button>' : '') +
-      (route ? '<a class="btn" href="' + route + '" target="_blank" rel="noopener">Open route in Google Maps</a>' : '') + '</div></div></div>' +
+      (route ? '<a class="btn" href="' + route + '" target="_blank" rel="noopener">Open route in Google Maps</a>' : '') + '</div>' +
       (function () {
         var need = list.filter(function (x) { return x.needsBooking; }), done = need.filter(function (x) { return x.booked; }).length;
         return need.length ? '<div class="bsum ' + (done === need.length ? 'yes' : 'no') + '">Bookings: ' + done + ' of ' + need.length + ' booked' +
@@ -2604,10 +2605,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       })() +
       '<div class="sketch">' + (useRealMap() ? '<div id="map-slot" class="mapslot"></div>' + farChips(groups(list).far) : sketch(list)) + '</div>' +
       (list.some(function (x) { return x.prevOrder; }) ? '<div class="note row between"><span>This order came from Shortest order. The order from before is saved.</span>' +
-        '<span class="row"><button type="button" class="link" data-act="undo-order">Restore previous order</button><button type="button" class="link muted" data-act="keep-order">Keep this order</button></span></div>' : '');
-    h += '<div class="total" id="route-total">' + totalText(list) + '</div>' +
+        '<span class="row"><button type="button" class="link" data-act="undo-order">Restore previous order</button><button type="button" class="link muted" data-act="keep-order">Keep this order</button></span></div>' : '') +
       (list.length > 10 ? '<div class="sub">The Google Maps route covers the first 10 stops.</div>' : '') +
-      '<div class="sub">Drive distances come from OpenStreetMap road routing when the page can reach it. Ones marked "estimate" are straight-line distance with a road allowance.</div></section>';
+      '<div class="sub">Drive distances come from OpenStreetMap road routing when the page can reach it. Ones marked "estimate" are straight-line distance with a road allowance.</div></section></div>' : '');
 
 
     h += shotCard(c);
@@ -3519,7 +3519,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var unreadBadge=document.querySelector('.chat-count'),oldBadge=document.querySelector('#vac-help-toggle span');if(unreadBadge&&oldBadge)unreadBadge.textContent=oldBadge.textContent;
     if (c) fetchLegs(cityPlaces(c.id));
     if (c) wxQueueFor(cityPlaces(c.id));
-    if (c && useRealMap()) mountMap(c.id);
+    if (c && ui.routeOpen && useRealMap()) mountMap(c.id);
     geocodeMissing();
   }
 
@@ -3575,7 +3575,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       if((field==='time'||field==='arrivalTime')&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))return;
       row.value=value;ui.flightDraft[k][field]=value;return;
     }
-    if (a === 'tab') {
+    if (a === 'open-route') { ui.routeOpen=true; LEAF.fitKey=''; render(); return; }
+    if (a === 'close-route') { ui.routeOpen=false; render(); return; }
+    if (a === 'tab') { ui.routeOpen=false;
       if(d.id==='chat'&&!helpRoot)return;
       ui.menu=false;ui.showLog=false;ui.flightPerson=null;
       if(cityById(d.id))lastTripTab=d.id;
