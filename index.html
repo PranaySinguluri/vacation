@@ -2424,7 +2424,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function sunsetHTML(p){
     var cams=nearbyCams(p);if(!cams.length)return '';
     var active=sunsetState.id===p.id;
-    return '<details class="sunset-details"'+(active?' open':'')+'><summary>📹 Live'+(cams.length?' · '+cams.length+' cameras':'')+'</summary>'+
+    return '<details class="sunset-details"'+(active?' open':'')+'><summary>Live'+(cams.length?' · '+cams.length+' cameras':'')+'</summary>'+
     '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
     cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+' · Watch live ↗</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
     '</details>';
@@ -2461,7 +2461,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (ui.confirm === p.id) {
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
-    h += '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">🚗 Parking</button>'+sunsetHTML(p)+'</div>';
+    h += '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">Parking</button>'+sunsetHTML(p)+'</div>';
     h += '</div>' + '<div class="side">' + '<a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></a>' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
