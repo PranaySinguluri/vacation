@@ -773,6 +773,26 @@ html { overflow-x: hidden }
 .stop{min-height:0!important}
 
 #vac-help-messages p strong,#vac-help-messages p span,#vac-help-messages p small{display:block;overflow-wrap:anywhere;white-space:pre-wrap} #vac-help-messages p button{font-size:12px} #vac-help-form{flex-wrap:wrap} .chat-reply{width:100%;overflow-wrap:anywhere} #vac-help-toggle span:not(:empty){background:#c62828;color:white;border-radius:20px;padding:2px 6px}
+/* Compact itinerary and fixed navigation */
+body:has(.vac-bottom){padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.vac-bottom{position:fixed;bottom:0;left:0;right:0;z-index:80;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px max(8px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left));background:var(--surface);background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.vac-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:48px;padding:3px;border:0;background:none;color:var(--muted);font-size:11px;position:relative}
+.vac-bottom button[aria-pressed=true]{color:var(--primary)}
+.vac-bottom svg{width:23px;height:23px}
+.vac-bottom .chat-count:not(:empty){position:absolute;top:0;left:calc(50% + 8px);background:#c62828;color:white;border-radius:12px;padding:0 5px}
+body:has(.vac-bottom) #vac-help-toggle{display:none!important}
+body:has(.vac-bottom) #vac-help{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+.stop{min-height:116px;height:auto!important;align-items:start!important}
+.stop .main{min-width:0}
+.stop .side{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:56px}
+.stop > .side > .wx{width:auto!important;white-space:nowrap!important;flex-wrap:nowrap!important;margin:0!important;gap:2px!important}
+.stop .wx .wxt{font-size:12px}
+.stop .when{white-space:normal;overflow-wrap:normal}
+.stop .stop-shortcuts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:3px}
+.stop .stop-shortcuts button,.stop .sunset-details summary{font-size:12px;padding:3px 7px;min-height:28px}
+.stop .sunset-details{margin:0}
+.stop .sunset-details[open]{flex-basis:100%}
+.tabs .tab[data-id=photos],.tabs .tab[data-id=costs]{display:none}
 </style>
 </head>
 <body>
@@ -2207,7 +2227,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var x = wxInfo(p);
     if (!x) return '<small class="wx-historical">Weather unavailable</small>';
     return '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' + WX_ICONS[x.icon] + '</svg>' +
-      '<b class="wxt">' + x.temp + '°C</b>' + (wxPlan(p).mode === 'lastyear' ? '<small class="wx-historical">Last year</small>' : wxPlan(p).mode === 'current' ? '<small class="wx-historical">Now</small>' : '');
+      '<b class="wxt">' + x.temp + '°C</b>' ;
   }
   function fmtClock(t) { var m = toMin(t), h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + (mm ? ':' + String(mm).padStart(2, '0') : '') + ' ' + (h < 12 ? 'AM' : 'PM'); }
   function wxHTML(p) {
@@ -2419,7 +2439,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var h = '<li class="stop' + (ui.sel === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
       '<button type="button" class="grip" aria-label="Drag ' + esc(p.name) + ' to reorder">' + GRIP + '</button>' +
       '<div class="num">' + (i + 1) + '</div><div class="main">' +
-      '<div class="stop-title-row"><button type="button" class="title" data-act="select" data-id="' + p.id + '">' + (p.kind === 'stay' ? BED : '') + esc(p.name) + '</button><a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a></div>' +
+      '<div class="stop-title-row"><button type="button" class="title" data-act="select" data-id="' + p.id + '">' + (p.kind === 'stay' ? BED : '') + esc(p.name) + '</button></div>' +
       (p.note ? '<div class="sub">' + (p.kind === 'stay' && p.hotel ? 'Stay · ' : '') + esc(p.note) + '</div>' : '') + locLine(p) +
       (p.by ? '<div class="by">Added by ' + esc(person(p.by)) + '</div>' : '') +
       (p.date ? '<div class="when when-static ' + (p.needsBooking && !p.booked ? 'when-needed' : 'when-ready') + '">' +
@@ -2433,8 +2453,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (ui.confirm === p.id) {
       h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
     }
-    h += sunsetHTML(p);
-    h += '</div>' + '<div class="side">' + wxHTML(p) +
+    h += '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">🚗 Parking</button>'+sunsetHTML(p)+'</div>';
+    h += '</div>' + '<div class="side">' + '<a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener">📍</a>' + wxHTML(p) +
       '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
       ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +
@@ -2485,8 +2505,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       return '<div class="card"><strong>'+esc(p.name)+'</strong><div class="sub">'+esc(parkingCost(p,parkingState.hours)===0?'Free (map tag)':parkingCost(p,parkingState.hours)!==null?'Est. $'+parkingCost(p,parkingState.hours).toFixed(2)+' / stay':p.conditional?'Conditional rate — verify':p.fee==='yes'?'Paid · price unknown':'Fee unknown')+' · '+(p.distance/1609.344).toFixed(2)+' mi straight-line · '+esc(p.type||'Parking')+'</div><div class="sub">'+esc([p.charge,p.hours,p.maxstay?'Max stay '+p.maxstay:'',p.access?'Access '+p.access:'Access not verified'].filter(Boolean).join(' · '))+'</div><div class="row"><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng+'">Drive</a><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+p.lat+','+p.lng+'&destination='+encodeURIComponent(parkingState.destination)+'">Walking route</a></div></div>';
     }).join(''):'')+'</section>';
   }
-  async function findParking(){
-    var el=document.getElementById('parking-target'),p=el&&placeById(el.value);if(!p)return;
+  async function findParking(stopId){
+    var el=document.getElementById('parking-target'),p=placeById(stopId||(el&&el.value));if(!p)return;
     var seq=++parkingState.seq,owner=CLOUD.user;
     parkingState.city=p.city;parkingState.target=p.id;parkingState.rows=[];parkingState.destination=searchText(p);
     if(!hasLL(p)||Math.abs(p.lat)>90||Math.abs(p.lng)>180){parkingState.status='No coordinates saved. Use the map search below.';render();return;}
@@ -3302,15 +3322,21 @@ if (typeof module !== 'undefined') module.exports = Core;
     var fs=CLOUD.fs,col=fs.collection(CLOUD.db,'trips','main','chat'),panel=root.querySelector('section'),toggle=root.querySelector('#vac-help-toggle'),list=root.querySelector('[role=log]'),status=root.querySelector('[role=status]'),form=root.querySelector('form'),input=form.querySelector('input'),replyBox=root.querySelector('.chat-reply'),send=form.querySelector('button'),reply=null,rows=[],key='vac-chat-seen:'+owner,seen=0;
     try{seen=Number(localStorage.getItem(key))||0;}catch(e){}
     function stamp(d){return d.at&&d.at.toMillis?d.at.toMillis():0;}
-    function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';}
+    function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';var badge=document.querySelector('.chat-count');if(badge)badge.textContent=unread?String(unread):'';var chatButton=document.querySelector('[data-act="bottom-chat"]');if(chatButton)chatButton.setAttribute('aria-pressed',String(!panel.hidden));}
     function selectReply(d){reply=d;replyBox.hidden=!d;replyBox.replaceChildren();if(d){var t=document.createElement('span');t.textContent='Replying to '+d.by+': '+d.text;var x=document.createElement('button');x.type='button';x.textContent='×';x.onclick=function(){selectReply(null);};replyBox.append(t,x);}}
     function draw(){list.replaceChildren();rows.forEach(function(d){var p=document.createElement('p');if(d.uid===owner)p.className='mine';var label=document.createElement('strong');label.textContent=({A:'Akshaya',D:'Divya',H:'Haneela',M:'Megha',P:'Pranay',R:'Ramya',S:'Sahithi'})[d.by]||d.by;p.appendChild(label);if(d.reply){var original=rows.find(function(x){return x.id===d.reply;});var q=document.createElement('small');q.textContent=original?'Reply: '+original.text:'Reply to earlier message';p.appendChild(q);}var body=document.createElement('span');body.textContent=d.text;p.appendChild(body);var time=document.createElement('small');time.textContent=stamp(d)?new Date(stamp(d)).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Sending…';p.appendChild(time);var btn=document.createElement('button');btn.type='button';btn.textContent='Reply';btn.onclick=function(){selectReply(d);input.focus();};p.appendChild(btn);list.appendChild(p);});list.scrollTop=list.scrollHeight;refresh();}
     root.stopChat=fs.onSnapshot(fs.query(col,fs.orderBy('at','desc'),fs.limit(100)),function(snap){if(helpRoot!==root)return;rows=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).reverse();status.textContent='';draw();},function(){if(helpRoot===root)status.textContent='Chat unavailable. Try again later.';});
     toggle.onclick=function(){panel.hidden=false;toggle.hidden=true;refresh();list.scrollTop=list.scrollHeight;};
-    root.querySelector('#vac-help-close').onclick=function(){panel.hidden=true;toggle.hidden=false;};
+    root.querySelector('#vac-help-close').onclick=function(){panel.hidden=true;toggle.hidden=false;refresh();};
     form.onsubmit=function(e){e.preventDefault();var value=input.value.trim();if(!value||send.disabled||helpRoot!==root)return;send.disabled=true;fs.addDoc(col,{uid:owner,by:CLOUD.person|| (CLOUD.admin?'P':''),text:value,reply:reply?reply.id:'',at:fs.serverTimestamp()}).then(function(){if(helpRoot===root){input.value='';selectReply(null);status.textContent='';}}).catch(function(){if(helpRoot===root)status.textContent='Message not sent. Retry.';}).finally(function(){send.disabled=false;});};
   }
 
+  var lastTripTab=null;
+  function bottomNav(){
+    var icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/>','<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4z"/>','<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'];
+    var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','bottom-chat','',false],['Profile','bottom-profile','',!!ui.menu||ui.tab==='activity']];
+    return '<nav class="vac-bottom" aria-label="Main navigation">'+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
+  }
   function render() {
     if(CLOUD.guest){syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
     syncHelp(!CLOUD.on || (CLOUD.state === 'ready' && allLoaded()));
@@ -3398,7 +3424,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var c = cityById(ui.tab);
     h += ui.tab==='activity' ? activityHTML() : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
     if (!CLOUD.on) h += '<div class="row backup-actions"><button type="button" data-act="download-backup">Download trip backup</button><label class="btn">Restore local backup<input id="restore-backup" type="file" accept=".json,application/json" hidden></label></div>';
-    app.innerHTML = h;
+    app.innerHTML = h+bottomNav();
+    var unreadBadge=document.querySelector('.chat-count'),oldBadge=document.querySelector('#vac-help-toggle span');if(unreadBadge&&oldBadge)unreadBadge.textContent=oldBadge.textContent;
     if (c) fetchLegs(cityPlaces(c.id));
     if (c) wxQueueFor(cityPlaces(c.id));
     if (c && useRealMap()) mountMap(c.id);
@@ -3425,6 +3452,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (a !== 'import') ui.msg = '';
     if(a==='sunset-weather'){checkSunset(d.id);return;}
     if(a==='parking-sort'){var ps=document.getElementById('parking-sort'),ph=document.getElementById('parking-hours');if(ps&&['price','nearest','free'].indexOf(ps.value)>=0)parkingState.sort=ps.value;if(ph&&[0.5,1,2,3,4,6,8,12,24].indexOf(Number(ph.value))>=0)parkingState.hours=Number(ph.value);render();return;}
+    if(a==='stop-parking'){findParking(d.id);var target=document.getElementById('parking-target');if(target)target.scrollIntoView({block:'center'});return;}
+    if(a==='bottom-chat'){var toggle=document.getElementById('vac-help-toggle');if(toggle)toggle.click();return;}
+    if(a==='bottom-profile'){var avatar=app.querySelector('[data-act="toggle-menu"]');if(avatar){avatar.click();window.scrollTo(0,0);}return;}
     if(a==='parking-search'){findParking();return;}
     if (a === 'flight-person') {
       if(!isPerson(d.id))return;
@@ -3457,6 +3487,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       row.value=value;ui.flightDraft[k][field]=value;return;
     }
     if (a === 'tab') {
+      if(cityById(d.id))lastTripTab=d.id;
+      var closeChat=document.getElementById('vac-help-close');if(closeChat)closeChat.click();
       if(d.id!=='costs'){expenseFormOpen=false;editingSharedExpense=null;}
       ui.tab = d.id; ui.undoOrder = null; ui.adding = false; ui.editing = null; ui.editingExp = null; ui.locFor = null; ui.sel = null;
       try { localStorage.setItem(TAB_KEY, d.id); } catch (e) {}
