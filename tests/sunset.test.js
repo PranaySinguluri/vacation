@@ -34,10 +34,11 @@ test('camera links do not contain weather controls',()=>assert.doesNotMatch(suns
 const stopSource=s.slice(s.indexOf('  function stopHTML('),s.indexOf('  var parkingState'));
 const renderStop=new Function('ui','GRIP','BED','esc','locLine','person','niceDate','fmtClock','sunsetHTML','mapURL','wxHTML','stopTimePassed',stopSource+';return stopHTML;')({},'','',String,()=>'',String,String,String,sunsetHTML,()=> 'https://maps.google.com/?q=1,2',()=>'<span class="wx">15°C</span>',()=>false);
 for(const [kind,coords] of [['activity',p],['stay',p],['activity',{lat:0,lng:0}]]){
-  test('inline directions and independent trailing weather: '+kind+' '+coords.lat,()=>{
+  test('map above independent trailing weather: '+kind+' '+coords.lat,()=>{
     const html=renderStop({...coords,id:'x',name:'Example',kind},0,2);
-    assert.match(html,/<div class="stop-title-row"><button[^>]*class="title"[^>]*>.*?<\/button><a[^>]*class="btn chipbtn map-pin-only"[^>]*href="https:\/\/maps\.google\.com\/\?q=1,2"[^>]*>📍<\/a><\/div>/);
-    assert.match(html,/<div class="side"><span class="wx">15°C<\/span>/);
+    assert.match(html,/<div class="stop-title-row"><button[^>]*class="title"[^>]*>.*?<\/button><\/div>/);
+    assert.match(html,/<div class="side"><a[^>]*class="btn chipbtn map-pin-only"[^>]*href="https:\/\/maps\.google\.com\/\?q=1,2"[^>]*>📍<\/a><span class="wx">15°C<\/span>/);
+    assert.match(html,/<div class="stop-shortcuts"><button[^>]*data-act="stop-parking" data-id="x"[^>]*>/);
     assert.equal((html.match(/class="wx"/g)||[]).length,1);
     assert.doesNotMatch(html,/Use as our stay|data-act="use-as-stay"/);
     assert.match(html,/data-act="move"/);
@@ -45,3 +46,5 @@ for(const [kind,coords] of [['activity',p],['stay',p],['activity',{lat:0,lng:0}]
   });
 }
 test('completed stop retains restore action',()=>assert.match(renderStop({...p,name:'Example',kind:'activity',completedAt:'2026-12-01'},0,2),/data-act="restore-stop"/));
+
+test('map and weather use six pixel vertical gap',()=>assert.match(s,/\.stop \.side\{display:flex;flex-direction:column;align-items:center;gap:6px;/));
