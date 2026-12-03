@@ -794,6 +794,13 @@ body:has(.vac-bottom) #vac-help{bottom:calc(70px + env(safe-area-inset-bottom,0p
 .stop .sunset-details[open]{flex-basis:100%}
 .tabs .tab[data-id=photos],.tabs .tab[data-id=costs]{display:none}
 .stop .side .map-pin-only{display:flex!important;align-items:center;justify-content:center;padding:0!important;margin:0!important;border:0!important;background:none!important;color:var(--primary);width:24px!important;height:24px!important;min-height:0!important;line-height:1}.stop .side .map-pin-only svg{display:block;flex:none}.stop > .side > .wx{padding:0!important;line-height:1!important;min-height:0!important}
+#chat-page #vac-help{position:static!important;inset:auto!important;width:100%;z-index:auto}
+#chat-page #vac-help-panel{width:100%;height:max(320px,calc(100dvh - 280px));max-height:none;box-shadow:none}
+#chat-page #vac-help-close{display:none}
+#chat-page #vac-help-form{flex-wrap:wrap}
+#chat-page .chat-reply{flex-basis:100%}
+.profile-page{display:flex;flex-direction:column;gap:12px}
+body:has(#chat-page) .tabs,body:has(.profile-page) .tabs{display:none}
 </style>
 </head>
 <body>
@@ -3323,7 +3330,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var fs=CLOUD.fs,col=fs.collection(CLOUD.db,'trips','main','chat'),panel=root.querySelector('section'),toggle=root.querySelector('#vac-help-toggle'),list=root.querySelector('[role=log]'),status=root.querySelector('[role=status]'),form=root.querySelector('form'),input=form.querySelector('input'),replyBox=root.querySelector('.chat-reply'),send=form.querySelector('button'),reply=null,rows=[],key='vac-chat-seen:'+owner,seen=0;
     try{seen=Number(localStorage.getItem(key))||0;}catch(e){}
     function stamp(d){return d.at&&d.at.toMillis?d.at.toMillis():0;}
-    function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';var badge=document.querySelector('.chat-count');if(badge)badge.textContent=unread?String(unread):'';var chatButton=document.querySelector('[data-act="bottom-chat"]');if(chatButton)chatButton.setAttribute('aria-pressed',String(!panel.hidden));}
+    function refresh(){if(helpRoot!==root)return;var unread=rows.filter(function(d){return d.uid!==owner&&stamp(d)>seen;}).length;if(!panel.hidden){seen=Math.max(seen,...rows.map(stamp));try{localStorage.setItem(key,String(seen));}catch(e){}unread=0;}toggle.querySelector('span').textContent=unread?String(unread):'';var badge=document.querySelector('.chat-count');if(badge)badge.textContent=unread?String(unread):'';var chatButton=document.querySelector('.vac-bottom [data-id="chat"]');if(chatButton)chatButton.setAttribute('aria-pressed',String(!panel.hidden));}
     function selectReply(d){reply=d;replyBox.hidden=!d;replyBox.replaceChildren();if(d){var t=document.createElement('span');t.textContent='Replying to '+d.by+': '+d.text;var x=document.createElement('button');x.type='button';x.textContent='×';x.onclick=function(){selectReply(null);};replyBox.append(t,x);}}
     function draw(){list.replaceChildren();rows.forEach(function(d){var p=document.createElement('p');if(d.uid===owner)p.className='mine';var label=document.createElement('strong');label.textContent=({A:'Akshaya',D:'Divya',H:'Haneela',M:'Megha',P:'Pranay',R:'Ramya',S:'Sahithi'})[d.by]||d.by;p.appendChild(label);if(d.reply){var original=rows.find(function(x){return x.id===d.reply;});var q=document.createElement('small');q.textContent=original?'Reply: '+original.text:'Reply to earlier message';p.appendChild(q);}var body=document.createElement('span');body.textContent=d.text;p.appendChild(body);var time=document.createElement('small');time.textContent=stamp(d)?new Date(stamp(d)).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Sending…';p.appendChild(time);var btn=document.createElement('button');btn.type='button';btn.textContent='Reply';btn.onclick=function(){selectReply(d);input.focus();};p.appendChild(btn);list.appendChild(p);});list.scrollTop=list.scrollHeight;refresh();}
     root.stopChat=fs.onSnapshot(fs.query(col,fs.orderBy('at','desc'),fs.limit(100)),function(snap){if(helpRoot!==root)return;rows=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).reverse();status.textContent='';draw();},function(){if(helpRoot===root)status.textContent='Chat unavailable. Try again later.';});
@@ -3335,7 +3342,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var lastTripTab=null;
   function bottomNav(){
     var icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/>','<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4z"/>','<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'];
-    var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','bottom-chat','',false],['Profile','bottom-profile','',!!ui.menu||ui.tab==='activity']];
+    var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','tab','chat',ui.tab==='chat'],['Profile','tab','profile',ui.tab==='profile'||ui.tab==='activity']];
     return '<nav class="vac-bottom" aria-label="Main navigation">'+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
   }
   function render() {
@@ -3349,8 +3356,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     };
     var right = '';
     if (u) {
-      right = '<button type="button" class="avatarbtn" data-act="toggle-menu" aria-haspopup="menu" aria-expanded="' + !!ui.menu + '" aria-label="Your account">' + face('face') + '</button>';
-      if (ui.menu) {
+      right = '<button type="button" class="avatarbtn" data-act="tab" data-id="profile" aria-haspopup="false" aria-expanded="' + !!ui.menu + '" aria-label="Your account">' + face('face') + '</button>';
+      if (ui.menu && ui.tab!=='profile' && ui.tab!=='chat') {
         right += '<div class="acctmenu" role="menu"><div class="acct-head">' + face('face big') + '<div class="main"><div class="ttl">' + esc(u.displayName || 'You') + (ui.admin ? ' <span class="adminpill">Admin</span>' : '') + '</div>' +
           '<div class="sub">' + esc(u.email || '') + '</div>' + (me ? '<div class="sub">Traveling as ' + esc(person(me)) + '</div>' : '') + '</div></div>' +
           (CLOUD.state === 'ready' ? '<button type="button" role="menuitem" data-act="invite">Invite friends</button>' +
@@ -3423,9 +3430,15 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<button class="tab" role="tab" data-act="tab" data-id="costs" aria-selected="' + (ui.tab === 'costs') + '">Expenses <span class="count">' + data.expenses.length + '</span></button></div>';
 
     var c = cityById(ui.tab);
-    h += ui.tab==='activity' ? activityHTML() : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
+    h += ui.tab==='activity' ? activityHTML() : ui.tab==='chat' ? '<section id="chat-page" aria-label="Group chat"></section>' : ui.tab==='profile' ? '<section class="card profile-page"><h2>Profile</h2>'+(u?'<div class="acct-head">'+face('face big')+'<div class="main"><strong>'+esc(u.displayName||'You')+'</strong><div class="sub">'+esc(u.email||'')+'</div>'+(me?'<div class="sub">Traveling as '+esc(person(me))+'</div>':'')+(ui.admin?'<span class="adminpill">Admin</span>':'')+'</div></div><button data-act="invite">Invite friends</button><button data-act="toggle-log">Activity</button><button data-act="download-backup">Download trip backup</button><button data-act="sign-out">Sign out</button>':'<p>Sign in to view your profile.</p>')+'</section>' : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
     if (!CLOUD.on) h += '<div class="row backup-actions"><button type="button" data-act="download-backup">Download trip backup</button><label class="btn">Restore local backup<input id="restore-backup" type="file" accept=".json,application/json" hidden></label></div>';
+    if(helpRoot&&app.contains(helpRoot))document.body.appendChild(helpRoot);
     app.innerHTML = h+bottomNav();
+    if(helpRoot){
+      var chatPage=document.getElementById('chat-page'),chatPanel=helpRoot.querySelector('section');
+      if(chatPage){chatPage.appendChild(helpRoot);helpRoot.hidden=false;helpRoot.querySelector('#vac-help-toggle').click();}
+      else{chatPanel.hidden=true;helpRoot.hidden=true;}
+    }
     var unreadBadge=document.querySelector('.chat-count'),oldBadge=document.querySelector('#vac-help-toggle span');if(unreadBadge&&oldBadge)unreadBadge.textContent=oldBadge.textContent;
     if (c) fetchLegs(cityPlaces(c.id));
     if (c) wxQueueFor(cityPlaces(c.id));
@@ -3454,8 +3467,6 @@ if (typeof module !== 'undefined') module.exports = Core;
     if(a==='sunset-weather'){checkSunset(d.id);return;}
     if(a==='parking-sort'){var ps=document.getElementById('parking-sort'),ph=document.getElementById('parking-hours');if(ps&&['price','nearest','free'].indexOf(ps.value)>=0)parkingState.sort=ps.value;if(ph&&[0.5,1,2,3,4,6,8,12,24].indexOf(Number(ph.value))>=0)parkingState.hours=Number(ph.value);render();return;}
     if(a==='stop-parking'){findParking(d.id);var target=document.getElementById('parking-target');if(target)target.scrollIntoView({block:'center'});return;}
-    if(a==='bottom-chat'){var toggle=document.getElementById('vac-help-toggle');if(toggle)toggle.click();return;}
-    if(a==='bottom-profile'){var avatar=app.querySelector('[data-act="toggle-menu"]');if(avatar){avatar.click();window.scrollTo(0,0);}return;}
     if(a==='parking-search'){findParking();return;}
     if (a === 'flight-person') {
       if(!isPerson(d.id))return;
@@ -3488,6 +3499,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       row.value=value;ui.flightDraft[k][field]=value;return;
     }
     if (a === 'tab') {
+      if(d.id==='chat'&&!helpRoot)return;
+      ui.menu=false;ui.showLog=false;ui.flightPerson=null;
       if(cityById(d.id))lastTripTab=d.id;
       var closeChat=document.getElementById('vac-help-close');if(closeChat)closeChat.click();
       if(d.id!=='costs'){expenseFormOpen=false;editingSharedExpense=null;}
