@@ -391,8 +391,36 @@ console.log('PASS '+passed+' deterministic regression checks across 4 city tabs,
   }
  }
  assert.ok(html.includes('if(!canReply(d)){dx=0;return;}'));
- assert.ok(html.includes('var yes=canReply(d)&&dx>=48'));
+ assert.ok(html.includes('var yes=canReply(d)&&Math.max(dx,e.clientX-start.x)>=48'));
  assert.ok(html.includes('if(canReply(d)&&selectReply(d))input.focus()'));
  assert.ok(html.includes('.chat-reply[hidden]{display:none!important}'));
  assert.ok(html.includes('.chat-reply-copy span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'));
  }
+
+ // Exercise the production touch event handlers, not just reply selection.
+ test('chat touch reply gestures',()=>{
+  const code=html.slice(html.indexOf('function bindChatReplyTouch('),html.indexOf('var replyTouchActive='));
+  const bind=Function(code+';return bindChatReplyTouch;')();
+  function harness(allowed=true){
+   const events={},style={};let activated=0,started=0,ended=0,prevented=0;
+   const p={style,addEventListener(n,f,opts){events[n]={f,opts};}};
+   bind(p,{},()=>allowed,()=>activated++,()=>started++,()=>ended++);
+   function touch(x,y,id=1){return {identifier:id,clientX:x,clientY:y};}
+   function fire(type,touches,changedTouches=touches,link=false){events[type].f({touches,changedTouches,target:{closest:()=>link},cancelable:true,preventDefault(){prevented++;}});}
+   return {touch,fire,events,style,stats:()=>[activated,started,ended,prevented]};
+  }
+  let h=harness(),t=h.touch;
+  h.fire('touchstart',[t(20,100)]);h.fire('touchmove',[t(65,102)]);assert.equal(h.style.transform,'translateX(45px)');h.fire('touchend',[],[t(70,103)]);assert.deepEqual(h.stats(),[1,1,1,2]);assert.equal(h.style.transform,'');
+  h=harness();t=h.touch;h.fire('touchstart',[t(20,100)]);h.fire('touchend',[],[t(60,101)]);assert.equal(h.stats()[0],1);
+  for(const [x,y] of [[-50,100],[25,100],[40,165],[60,140]]){
+   h=harness();t=h.touch;h.fire('touchstart',[t(20,100)]);h.fire('touchmove',[t(x,y)]);h.fire('touchend',[],[t(x,y)]);assert.equal(h.stats()[0],0);assert.equal(h.stats()[2],1);
+  }
+  h=harness(false);t=h.touch;h.fire('touchstart',[t(20,100)]);h.fire('touchend',[],[t(90,100)]);assert.deepEqual(h.stats(),[0,0,0,0]);
+  h=harness();t=h.touch;h.fire('touchstart',[t(20,100)],undefined,true);h.fire('touchend',[],[t(90,100)]);assert.deepEqual(h.stats(),[0,0,0,0]);
+  h=harness();t=h.touch;h.fire('touchstart',[t(20,100)]);h.fire('touchcancel',[]);h.fire('touchend',[],[t(90,100)]);assert.deepEqual(h.stats(),[0,1,1,0]);
+  h=harness();t=h.touch;h.fire('touchstart',[t(20,100)]);h.fire('touchmove',[t(70,100),t(10,10,2)]);h.fire('touchend',[],[t(90,100)]);assert.deepEqual(h.stats(),[0,1,1,0]);
+  assert.equal(h.events.touchmove.opts.passive,false);
+  assert.ok(html.includes('if(replyTouchActive){replyDrawPending=true;return;}'));
+  assert.ok(html.includes('if(replyDrawPending){replyDrawPending=false;draw();}'));
+  assert.ok(html.includes("if(e.pointerType==='touch'&&canReply(d))return;"));
+ });
