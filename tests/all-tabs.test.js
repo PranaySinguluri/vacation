@@ -333,7 +333,7 @@ console.log('PASS '+passed+' deterministic regression checks across 4 city tabs,
 {
  const assert=require('node:assert/strict'),fs=require('node:fs');
  const html=fs.readFileSync('index.html','utf8');
- const people=html.match(/var PEOPLE = ([\\s\\S]*?);\\s*var CITIES/)[1];
+ const people=html.slice(html.indexOf('var PEOPLE = ')+13,html.indexOf('var CITIES =')).trim().replace(/;$/, '');
  const code=html.slice(html.indexOf('if(d.uid===owner&&d.seen){var seenKeys='),html.indexOf("p.addEventListener('contextmenu'",html.indexOf('if(d.uid===owner&&d.seen){var seenKeys=')));
  const PEOPLE=Function('return '+people)();
  const element=()=>({children:[],style:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);}});
