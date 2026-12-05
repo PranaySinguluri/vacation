@@ -329,14 +329,20 @@ test('swipe left opens next city and swipe right goes back',()=>{
 });
 console.log('PASS '+passed+' deterministic regression checks across 4 city tabs, Photos, Expenses, forms, import, themes and split calculations.');
 
-// Exercise actual production receipt rendering for every sender and reader.
+// Exercise production reader selection for all seven senders and every reader subset.
 {
  const assert=require('node:assert/strict'),fs=require('node:fs');
  const html=fs.readFileSync('index.html','utf8');
  const people=html.slice(html.indexOf('var PEOPLE = ')+13,html.indexOf('var CITIES =')).trim().replace(/;$/, '');
- const code=html.slice(html.indexOf('if(d.uid===owner&&d.seen){var seenKeys='),html.indexOf("p.addEventListener('contextmenu'",html.indexOf('if(d.uid===owner&&d.seen){var seenKeys=')));
  const PEOPLE=Function('return '+people)();
- const element=()=>({children:[],style:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);}});
- const render=Function('PEOPLE','d','owner','p','document','status',code);
- for(const sender of PEOPLE)for(const reader of PEOPLE){const p=element();render(PEOPLE,{uid:'owner',by:sender.id,seen:{[reader.id]:true}},'owner',p,{createElement:element},{});assert.equal(p.children.length,sender.id===reader.id?0:1);if(sender.id!==reader.id){assert.equal(p.children[0].children[0].textContent,reader.id);assert.equal(p.children[0].children[0].title,reader.name);}}
+ const code=html.slice(html.indexOf('function chatReaders(d)'),html.indexOf('function showSeen(d)'));
+ const readers=Function('PEOPLE',code+';return chatReaders;')(PEOPLE);
+ for(const sender of PEOPLE)for(let mask=0;mask<128;mask++){
+  const seen=Object.fromEntries(PEOPLE.map((p,i)=>[p.id,!!(mask&(1<<i))]));
+  assert.deepEqual(readers({by:sender.id,seen}).map(p=>p.id),PEOPLE.filter(p=>p.id!==sender.id&&seen[p.id]).map(p=>p.id));
+ }
+ assert.deepEqual(readers({by:'P'}),[]);
+ assert.ok(html.includes('if(d.uid===owner)hold=setTimeout'));
+ assert.ok(html.includes('Math.hypot(x,y)>9)clearTimeout(hold)'));
+ assert.ok(!html.includes("receipt.className='chat-seen'"));
 }
