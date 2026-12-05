@@ -3261,7 +3261,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         var logins=sessions.filter(function(l){return l.who===p.id;});
         var label=!isRegistered?'Not registered':logins.length?new Date(logins[0].at).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Last login unavailable';
         return '<li><div class="main">'+(isRegistered&&logins.length?'<details><summary><b>'+esc(p.name)+'</b></summary>'+logins.map(function(l){return '<div class="sub">'+esc(l.text||'Unknown device')+' · '+esc(new Date(l.at).toLocaleString())+'</div>';}).join('')+'</details>':'<b>'+esc(p.name)+'</b>')+'</div><span class="sub" style="text-align:right">'+esc(label)+'</span></li>';
-      }).join('')+'</ul>':'')+expenseAuditHTML(300,false,true)+'</section>';
+      }).join('')+'</ul>':'')+expenseAuditHTML(50,false,true)+'</section>';
   }
   function sessionDevice(){
     var id='';try{id=localStorage.getItem('vacation-device-id')||uid();localStorage.setItem('vacation-device-id',id);}catch(e){id=uid();}
