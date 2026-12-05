@@ -345,4 +345,25 @@ console.log('PASS '+passed+' deterministic regression checks across 4 city tabs,
  assert.ok(html.includes('if(d.uid===owner)hold=setTimeout'));
  assert.ok(html.includes('Math.hypot(x,y)>9)clearTimeout(hold)'));
  assert.ok(!html.includes("receipt.className='chat-seen'"));
+
+ // Run the actual Seen by dialog code with a simulated active Safari selection.
+ const events={},children=[];
+ let cleared=0,opened=0,closed=0,removed=0,existing=null;
+ const dialog={setAttribute(){},addEventListener(n,f){events[n]=f;},appendChild(n){children.push(n);},showModal(){assert.equal(cleared,1);opened++;},close(){closed++;events.close();},remove(){removed++;existing=null;}};
+ const document={querySelector(){return existing;},createElement(tag){return tag==='dialog'?dialog:{};},body:{appendChild(n){existing=n;}}};
+ const window={getSelection(){return {rangeCount:1,removeAllRanges(){cleared++;}};}};
+ const d={uid:'owner',id:'msg',by:'P',seen:{A:true}};
+ const showCode=html.slice(html.indexOf('function showSeen(d)'),html.indexOf('function draw(){',html.indexOf('function showSeen(d)')));
+ const show=Function('owner','document','window','rows','PEOPLE','chatReaders',showCode+';return showSeen;')('owner',document,window,[d],PEOPLE,readers);
+ show({...d,uid:'other'});assert.equal(opened,0);
+ show(d);assert.equal(opened,1);assert.equal(children[0].textContent,'Seen by · 1/6');
+ assert.equal(children[1].textContent,PEOPLE.find(p=>p.id==='A').name);
+ show(d);assert.equal(opened,1);
+ let prevented=0;for(const event of ['selectstart','contextmenu'])events[event]({preventDefault(){prevented++;}});assert.equal(prevented,2);
+ events.click({target:children[0]});assert.equal(closed,0);
+ events.click({target:dialog});assert.equal(closed,1);assert.equal(removed,1);
+ assert.ok(html.includes('.chat-read-dialog,.chat-read-dialog *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'));
+ assert.ok(html.includes("d.uid===owner&&e.pointerType==='touch'&&e.cancelable)e.preventDefault()"));
+ assert.ok(html.includes("e.target.closest('a,img,.chat-seen')"));
+ assert.ok(html.includes('touch-action:pan-y'));
 }
