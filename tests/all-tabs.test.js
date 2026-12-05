@@ -327,6 +327,33 @@ test('swipe left opens next city and swipe right goes back',()=>{
   assert.equal(direction(0,-100),1);
   assert.equal(direction(1,100),0);
 });
+test('itinerary activity paginates 50 entries newest first without affecting expenses',()=>{
+ const saved=h.data.log.slice(),oldTab=h.ui.tab;
+ try{
+  const places=Array.from({length:123},(_,i)=>({id:'place-'+i,kind:'place',who:ids[i%7],act:'edited',text:'Itinerary fixture '+String(i).padStart(3,'0'),at:new Date(Date.UTC(2026,11,1,0,i)).toISOString()}));
+  const expenses=Array.from({length:60},(_,i)=>({id:'expense-'+i,kind:'expense',who:p,act:'added',text:'Expense fixture '+i,at:new Date(Date.UTC(2026,11,2,0,i)).toISOString()}));
+  h.data.log.splice(0,h.data.log.length,...places.filter((_,i)=>i%2===0),...expenses,...places.filter((_,i)=>i%2===1));
+  h.ui.tab='profile';h.act('toggle-log',{});
+  const get=()=>h.activityHTML(),matches=s=>[...s.matchAll(/Itinerary fixture (\d{3})/g)].map(x=>Number(x[1]));
+  assert.deepEqual(matches(get()),Array.from({length:50},(_,i)=>122-i));
+  assert.ok(get().includes('1–50 of 123 · Page 1/3'));
+  assert.ok(get().includes('data-id="prev" disabled'));
+  assert.ok(!get().includes('Expense fixture'));
+  h.act('itinerary-activity-page',{id:'next'});
+  assert.deepEqual(matches(get()),Array.from({length:50},(_,i)=>72-i));
+  assert.ok(get().includes('51–100 of 123 · Page 2/3'));
+  h.act('itinerary-activity-page',{id:'next'});
+  assert.deepEqual(matches(get()),Array.from({length:23},(_,i)=>22-i));
+  assert.ok(get().includes('101–123 of 123 · Page 3/3'));
+  assert.ok(get().includes('data-id="next" disabled'));
+  h.act('itinerary-activity-page',{id:'next'});assert.equal(matches(get()).length,23);
+  h.act('itinerary-activity-page',{id:'prev'});assert.equal(matches(get())[0],72);
+  h.act('activity-back',{});h.act('toggle-log',{});assert.equal(matches(get())[0],122);
+  assert.equal((h.expenseAuditHTML(100,false,false).match(/Expense fixture /g)||[]).length,60);
+  h.data.log.splice(0,h.data.log.length,...places.slice(0,50));assert.ok(!get().includes('Itinerary activity pages'));assert.equal(matches(get()).length,50);
+  h.data.log.splice(0,h.data.log.length);assert.ok(get().includes('No activity yet.'));assert.ok(!get().includes('Itinerary activity pages'));
+ }finally{h.data.log.splice(0,h.data.log.length,...saved);h.ui.tab=oldTab;}
+});
 console.log('PASS '+passed+' deterministic regression checks across 4 city tabs, Photos, Expenses, forms, import, themes and split calculations.');
 
 // Exercise production reader selection for all seven senders and every reader subset.
