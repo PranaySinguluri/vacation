@@ -328,3 +328,15 @@ test('swipe left opens next city and swipe right goes back',()=>{
   assert.equal(direction(1,100),0);
 });
 console.log('PASS '+passed+' deterministic regression checks across 4 city tabs, Photos, Expenses, forms, import, themes and split calculations.');
+
+// Exercise actual production receipt rendering for every sender and reader.
+{
+ const assert=require('node:assert/strict'),fs=require('node:fs');
+ const html=fs.readFileSync('index.html','utf8');
+ const people=html.slice(html.indexOf('var PEOPLE = ')+13,html.indexOf('var CITIES =')).trim().replace(/;$/, '');
+ const code=html.slice(html.indexOf('if(d.uid===owner&&d.seen){var seenKeys='),html.indexOf("p.addEventListener('contextmenu'",html.indexOf('if(d.uid===owner&&d.seen){var seenKeys=')));
+ const PEOPLE=Function('return '+people)();
+ const element=()=>({children:[],style:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);}});
+ const render=Function('PEOPLE','d','owner','p','document','status',code);
+ for(const sender of PEOPLE)for(const reader of PEOPLE){const p=element();render(PEOPLE,{uid:'owner',by:sender.id,seen:{[reader.id]:true}},'owner',p,{createElement:element},{});assert.equal(p.children.length,sender.id===reader.id?0:1);if(sender.id!==reader.id){assert.equal(p.children[0].children[0].textContent,reader.id);assert.equal(p.children[0].children[0].title,reader.name);}}
+}
