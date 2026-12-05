@@ -367,3 +367,32 @@ console.log('PASS '+passed+' deterministic regression checks across 4 city tabs,
  assert.ok(html.includes("e.target.closest('a,img,.chat-seen')"));
  assert.ok(html.includes('touch-action:pan-y'));
 }
+
+ // Run production reply selection for every sender/reader pair, including same person on another device.
+ {
+ const people=html.slice(html.indexOf('var PEOPLE = ')+13,html.indexOf('var CITIES =')).trim().replace(/;$/, '');
+ const PEOPLE=Function('return '+people)();
+ const code=html.slice(html.indexOf('function canReply(d)'),html.indexOf('function chatReaders(d)'));
+ function node(tag){return {tag,children:[],attrs:{},append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},setAttribute(k,v){this.attrs[k]=v;}};}
+ for(const viewer of PEOPLE){
+  const box=node('div'),owner='uid-'+viewer.id,CLOUD={person:viewer.id,admin:false},document={createElement:node};
+  const person=id=>PEOPLE.find(p=>p.id===id).name;
+  const api=Function('owner','CLOUD','replyBox','document','person','var reply=null;'+code+';return {canReply,selectReply,getReply:()=>reply};')(owner,CLOUD,box,document,person);
+  for(const sender of PEOPLE){
+   const message={uid:'uid-'+sender.id,by:sender.id,text:'Hello <b>world</b>'};
+   assert.equal(api.canReply(message),sender.id!==viewer.id);
+   assert.equal(api.selectReply(message),sender.id!==viewer.id);
+   if(sender.id===viewer.id){assert.equal(api.canReply({...message,uid:'other-device'}),false);assert.equal(api.getReply(),null);continue;}
+   assert.equal(box.hidden,false);assert.equal(box.children[0].children[0].textContent,sender.name);assert.equal(box.children[0].children[1].textContent,message.text);
+   assert.equal(box.children[1].attrs['aria-label'],'Cancel reply');
+   assert.equal(api.selectReply({...message,uid:owner}),false);assert.equal(api.getReply(),message);
+   api.selectReply({...message,media:'image'});assert.equal(box.children[0].children[1].textContent,'Photo');
+   box.children[1].onclick();assert.equal(box.hidden,true);assert.equal(api.getReply(),null);assert.equal(box.children.length,0);
+  }
+ }
+ assert.ok(html.includes('if(!canReply(d)){dx=0;return;}'));
+ assert.ok(html.includes('var yes=canReply(d)&&dx>=48'));
+ assert.ok(html.includes('if(canReply(d)&&selectReply(d))input.focus()'));
+ assert.ok(html.includes('.chat-reply[hidden]{display:none!important}'));
+ assert.ok(html.includes('.chat-reply-copy span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'));
+ }
