@@ -1653,6 +1653,78 @@ if (typeof module !== 'undefined') module.exports = Core;
     (localData.payments || []).forEach(function (q) { if (!has[q.id] && !dead[q.id] && validPayment(q)) out.payments.push(q); });
     return out;
   }
+
+  /* One-time, explicitly applied New Year itinerary update. No expense writes. */
+  var NEW_YEAR_PLAN=[
+    {id:'ny27-start',city:'lv',name:'Start road trip',date:'2026-12-31',time:'05:00',note:'Departure point to be confirmed. Local departure time.'},
+    {id:'s-death-valley',city:'lv',name:'Death Valley',aliases:['Death Valley National Park'],date:'2026-12-31',time:'',q:'Death Valley National Park Furnace Creek',note:'Zabriskie Point and Badwater Basin if roads are open.'},
+    {id:'ny27-vegas-drive',city:'lv',name:'Drive to Las Vegas',date:'2026-12-31',time:'14:00',q:'Las Vegas, NV',note:'Proposed departure from Death Valley.'},
+    {id:'ny27-vegas-nye',city:'lv',name:"New Year's Eve in Las Vegas",date:'2026-12-31',time:'',q:'Las Vegas Strip',note:'Evening sightseeing and midnight celebrations.'},
+    {id:'ny27-akshaya-drop',city:'lv',name:'Drop Akshaya at LAS',date:'2027-01-01',time:'05:00',q:'Harry Reid International Airport, Las Vegas',note:'Proposed airport arrival for 7:00 AM flight; verify current flight time.'},
+    {id:'ny27-vegas-day',city:'lv',name:'Explore Las Vegas',date:'2027-01-01',time:'',q:'Las Vegas Strip',note:'After airport drop-off, explore until 3 PM PST.'},
+    {id:'ny27-gc-drive',city:'lv',name:'Drive to Grand Canyon motel',date:'2027-01-01',time:'15:00',q:'300 AZ-64, Tusayan, AZ 86023',note:'Depart Las Vegas 3 PM PST; Arizona is one hour ahead.'},
+    {id:'ny27-red-feather',city:'az',name:'Red Feather Lodge',aliases:['Grand Canyon motel','GC motel'],kind:'stay',date:'2027-01-01',time:'21:00',checkIn:'2027-01-01',checkInTime:'21:00',checkOut:'2027-01-02',checkOutTime:'07:00',q:'300 AZ-64, Tusayan, AZ 86023',hotel:true,needsBooking:true,booked:true,note:'Paid $258.42; 2 rooms, 4 queens. Check-in 4 PM–midnight; checkout before noon. Confirm 6-adult occupancy: 928-638-2414.'},
+    {id:'s-grand-canyon',city:'az',name:'Grand Canyon South Rim',aliases:['Grand Canyon','Grand Canyon National Park','Mather Point'],date:'2027-01-02',time:'07:30',q:'Mather Point, Grand Canyon National Park',note:'Mather Point and Yavapai Point; hotel checkout planned for 7 AM MST.'},
+    {id:'ny27-desert-view',city:'az',name:'Desert View Watchtower',aliases:['Desert View'],date:'2027-01-02',time:'09:45',q:'Desert View Watchtower, Grand Canyon National Park',note:'Proposed stop; leave Grand Canyon by 10:30 AM.'},
+    {id:'s-antelope-canyon',city:'az',name:'Lower Antelope Canyon',aliases:['Antelope Canyon','Dixie\'s Lower Antelope Canyon Tours','Lower Antelope Canyon Hiking Tour'],date:'2027-01-02',time:'14:45',q:'Dixie\'s Lower Antelope Canyon Tours, Indian Route 222, Page, AZ 86040',needsBooking:true,booked:true,note:'CHECK IN 2 PM MST. Tour 2:45–3:45 PM; 6 adults; paid $480.01. Sign waivers. 928-640-1761.'},
+    {id:'ny27-horseshoe',city:'az',name:'Horseshoe Bend (optional)',aliases:['Horseshoe Bend'],date:'2027-01-02',time:'16:00',q:'Horseshoe Bend, Page, AZ',note:'Optional sunset stop if time and conditions permit.'},
+    {id:'ny27-home',city:'az',name:'Drive home to Phoenix',aliases:['Drive back to Phoenix'],date:'2027-01-02',time:'17:30',q:'Phoenix, AZ',note:'Proposed departure. Zion and Monument Valley deferred due to late Antelope tour.'}
+  ];
+  function buildNewYearUpdates(places,deleted){
+    var norm=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
+    var updates=[],used={},maxOrder={};
+    places.forEach(function(p){maxOrder[p.city]=Math.max(maxOrder[p.city]||0,Number(p.order)||0);});
+    NEW_YEAR_PLAN.forEach(function(item){
+      var names=[item.name].concat(item.aliases||[]).map(norm);
+      var matches=places.filter(function(p){return p.id===item.id||((p.city===item.city)&&names.indexOf(norm(p.name))>=0);});
+      if(matches.length>1)throw Error('Multiple matching stops: '+item.name+'. Resolve duplicates before applying.');
+      var old=matches[0],id=old?old.id:item.id;
+      if(used[id])throw Error('Duplicate target: '+item.name);
+      used[id]=true;
+      if(deleted[id])throw Error('Previously deleted stop: '+item.name+'. Restore it manually before applying.');
+      var patch=Object.assign({},item);delete patch.aliases;delete patch.id;
+      if(old&&old.kind==='stay'&&item.kind!=='stay')throw Error('Unexpected stay match: '+item.name);
+      if(old&&item.kind==='stay'&&old.checkIn&&old.checkIn!==item.checkIn)throw Error('Existing hotel date differs: '+item.name);
+      if(!old){patch.order=(maxOrder[item.city]||0)+1;maxOrder[item.city]=patch.order;patch.lat=null;patch.lng=null;patch.pin=false;}
+      if(old&&patch.q&&old.q!==patch.q&&(item.id==='s-antelope-canyon'||item.kind==='stay')){patch.lat=null;patch.lng=null;patch.pin=false;patch.geo='none';}
+      updates.push({id:id,old:old||null,patch:patch});
+    });
+    return updates;
+  }
+  var newYearBusy=false,newYearResult='';
+  function newYearAdminHTML(){
+    if(!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready')return '';
+    return '<details class="card"><summary>Dec 31 – Jan 2 itinerary update</summary><p class="sub">Apply the confirmed Grand Canyon hotel and Antelope Canyon tour plus the proposed road trip. Existing matching stops will be updated. Expenses and other stops are unchanged.</p><p class="sub">Hotel occupancy requires confirmation. Akshaya airport drop-off and driving times are proposed.</p><ul class="list">'+NEW_YEAR_PLAN.map(function(p){return '<li>'+esc(p.date+' '+(p.time||'Time flexible')+' · '+p.name)+(p.booked?' · Booked':'')+'</li>';}).join('')+'</ul><button type="button" class="primary" data-act="apply-new-year-plan"'+(newYearBusy||!allLoaded()?' disabled':'')+'>'+(newYearBusy?'Applying…':'Apply itinerary update')+'</button><p class="sub" role="status">'+esc(newYearResult)+'</p></details>';
+  }
+  async function applyNewYearPlan(){
+    if(newYearBusy||!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready'||!allLoaded())return;
+    var account=CLOUD.user,fs=CLOUD.fs,db=CLOUD.db;
+    newYearBusy=true;newYearResult='';render();
+    try{
+      var updates=buildNewYearUpdates(data.places,CLOUD.deleted||{});
+      var marker=fs.doc(db,'trips','main','admin','new-year-plan-2027-v1');
+      var refs=updates.map(function(u){return {place:fs.doc(db,'trips','main','places',u.id),deleted:fs.doc(db,'trips','main','deleted',u.id),log:fs.doc(db,'trips','main','log','ny27-plan-'+u.id)};});
+      var result=await fs.runTransaction(db,async function(tx){
+        if((await tx.get(marker)).exists())return 'Already applied. No changes made.';
+        var snapshots=await Promise.all(refs.map(function(ref){return Promise.all([tx.get(ref.place),tx.get(ref.deleted),tx.get(ref.log)]);}));
+        updates.forEach(function(u,i){
+          var current=snapshots[i][0],dead=snapshots[i][1],log=snapshots[i][2];
+          if(dead.exists()||log.exists()||current.exists()!==!!u.old||(u.old&&stable(current.data())!==stable(body(u.old))))throw Error('Itinerary changed during update. Refresh and try again.');
+        });
+        if(CLOUD.user!==account||!CLOUD.admin||CLOUD.person!=='P')throw Error('Account changed.');
+        var at=new Date().toISOString();
+        updates.forEach(function(u,i){
+          tx.set(refs[i].place,u.patch,{merge:true});
+          tx.set(refs[i].log,{who:'P',act:u.old?'edited':'added',kind:'place',text:(u.patch.name+' in '+cityName(u.patch.city)).slice(0,140),at:at});
+        });
+        tx.set(marker,{at:at,by:'P',count:updates.length});
+        return 'Applied '+updates.length+' itinerary stops. Shared trip updated.';
+      });
+      if(CLOUD.user===account)newYearResult=result;
+    }catch(e){if(CLOUD.user===account)newYearResult='Not applied: '+String(e.message||e);}
+    finally{newYearBusy=false;if(CLOUD.user===account)render();}
+  }
+
   function allLoaded() { return CLOUD.loaded.places && CLOUD.loaded.expenses && CLOUD.loaded.payments && CLOUD.loaded.deleted; }
   function saveLegs() { try { localStorage.setItem(LEGS_KEY, JSON.stringify(legCache)); } catch (e) {} }
   function scheduleKey(p) {
@@ -3511,7 +3583,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<button class="tab" role="tab" data-act="tab" data-id="costs" aria-selected="' + (ui.tab === 'costs') + '">Expenses <span class="count">' + data.expenses.length + '</span></button></div>';
 
     var c = cityById(ui.tab);
-    h += ui.tab==='activity' ? activityHTML() : ui.tab==='chat' ? '<section id="chat-page" aria-label="Group chat"><header class="hero chat-hero"><div class="hero-in"><h1>Vacation</h1></div></header></section>' : ui.tab==='profile' ? '<section class="card profile-page"><h2>Profile</h2>'+(u?'<div class="acct-head">'+face('face big')+'<div class="main"><strong>'+esc(u.displayName||'You')+'</strong><div class="sub">'+esc(u.email||'')+'</div>'+(me?'<div class="sub">Traveling as '+esc(person(me))+'</div>':'')+(ui.admin?'<span class="adminpill">Admin</span>':'')+'</div></div><button data-act="invite">Invite friends</button><button data-act="toggle-log">Activity</button><button data-act="download-backup">Download trip backup</button><button data-act="sign-out">Sign out</button>':'<p>Sign in to view your profile.</p>')+'</section>' : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
+    h += ui.tab==='activity' ? activityHTML() : ui.tab==='chat' ? '<section id="chat-page" aria-label="Group chat"><header class="hero chat-hero"><div class="hero-in"><h1>Vacation</h1></div></header></section>' : ui.tab==='profile' ? '<section class="card profile-page"><h2>Profile</h2>'+(u?'<div class="acct-head">'+face('face big')+'<div class="main"><strong>'+esc(u.displayName||'You')+'</strong><div class="sub">'+esc(u.email||'')+'</div>'+(me?'<div class="sub">Traveling as '+esc(person(me))+'</div>':'')+(ui.admin?'<span class="adminpill">Admin</span>':'')+'</div></div><button data-act="invite">Invite friends</button><button data-act="toggle-log">Activity</button><button data-act="download-backup">Download trip backup</button>'+newYearAdminHTML()+'<button data-act="sign-out">Sign out</button>':'<p>Sign in to view your profile.</p>')+'</section>' : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
     if (!CLOUD.on) h += '<div class="row backup-actions"><button type="button" data-act="download-backup">Download trip backup</button><label class="btn">Restore local backup<input id="restore-backup" type="file" accept=".json,application/json" hidden></label></div>';
     if(helpRoot&&app.contains(helpRoot))document.body.appendChild(helpRoot);
     app.innerHTML = h+bottomNav();
@@ -3546,6 +3618,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (a !== 'toggle-menu') ui.menu = false;
     if (a !== 'ask') ui.confirm = null;
     if (a !== 'import') ui.msg = '';
+    if(a==='apply-new-year-plan'){applyNewYearPlan();return;}
     if(a==='sunset-weather'){checkSunset(d.id);return;}
     if(a==='parking-sort'){var ps=document.getElementById('parking-sort'),ph=document.getElementById('parking-hours');if(ps&&['price','nearest','free'].indexOf(ps.value)>=0)parkingState.sort=ps.value;if(ph&&[0.5,1,2,3,4,6,8,12,24].indexOf(Number(ph.value))>=0)parkingState.hours=Number(ph.value);render();return;}
     if(a==='stop-parking'){var stop=placeById(d.id);if(stop)window.open(parkingMapsURL(stop),'_blank','noopener,noreferrer');return;}
