@@ -396,3 +396,24 @@ console.log('PASS '+passed+' deterministic regression checks across 4 city tabs,
  assert.ok(html.includes('.chat-reply[hidden]{display:none!important}'));
  assert.ok(html.includes('.chat-reply-copy span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'));
  }
+
+test('New Year itinerary migration plans only intended stops and preserves unrelated bookings',()=>{
+ const code=html.slice(html.indexOf('var NEW_YEAR_PLAN='),html.indexOf('var newYearBusy='));
+ const api=Function(code+';return {plan:NEW_YEAR_PLAN,build:buildNewYearUpdates};')();
+ const existing=[{id:'s-grand-canyon',city:'az',name:'Grand Canyon',order:2,custom:'keep'},{id:'existing-antelope',city:'az',name:'Antelope Canyon',order:3,booked:false},{id:'stay-az',city:'az',name:'December hotel',kind:'stay',order:1},{id:'other',city:'lv',name:'Bellagio',order:8}];
+ const before=JSON.stringify(existing),updates=api.build(existing,{});
+ assert.equal(updates.length,13);assert.equal(JSON.stringify(existing),before);
+ assert.equal(new Set(updates.map(u=>u.id)).size,13);
+ assert.ok(!updates.some(u=>['stay-az','other'].includes(u.id)));
+ const tour=updates.find(u=>u.id==='existing-antelope').patch;
+ assert.equal(tour.date,'2027-01-02');assert.equal(tour.time,'14:45');assert.equal(tour.booked,true);assert.ok(tour.note.includes('2 PM MST'));assert.ok(tour.note.includes('$480.01'));
+ const lodge=updates.find(u=>u.id==='ny27-red-feather').patch;
+ assert.equal(lodge.kind,'stay');assert.equal(lodge.checkIn,'2027-01-01');assert.equal(lodge.checkOut,'2027-01-02');assert.equal(lodge.booked,true);assert.ok(lodge.note.includes('$258.42'));assert.ok(lodge.note.includes('occupancy'));
+ assert.ok(updates.every(u=>u.patch.note.length<=140&&Object.keys(u.patch).length<=30));
+ assert.throws(()=>api.build(existing,{'ny27-red-feather':true}),/Previously deleted/);
+ assert.throws(()=>api.build(existing.concat({id:'duplicate',city:'az',name:'Lower Antelope Canyon'}),{}),/Multiple matching/);
+ assert.throws(()=>api.build(existing.concat({id:'oldhotel',city:'az',name:'Red Feather Lodge',kind:'stay',checkIn:'2026-12-28'}),{}),/hotel date differs/);
+ assert.ok(html.includes('if((await tx.get(marker)).exists())return'));
+ assert.ok(html.includes('tx.set(refs[i].place,u.patch,{merge:true})'));
+ assert.ok(html.includes("CLOUD.person!=='P'"));
+});
