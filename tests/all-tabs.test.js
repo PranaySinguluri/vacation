@@ -417,3 +417,24 @@ test('New Year itinerary migration plans only intended stops and preserves unrel
  assert.ok(html.includes('tx.set(refs[i].place,u.patch,{merge:true})'));
  assert.ok(html.includes("CLOUD.person!=='P'"));
 });
+
+test('New Year apply action belongs only in Trip and disappears after applying',()=>{
+ const code=html.slice(html.indexOf('var newYearBusy='),html.indexOf('async function applyNewYearPlan()'));
+ const CLOUD={admin:true,person:'P',guest:false,state:'ready'};
+ let loaded=true;
+ const api=Function('CLOUD','allLoaded','esc',code+';return {show:newYearAdminHTML,applied:v=>newYearApplied=v,busy:v=>newYearBusy=v};')(CLOUD,()=>loaded,String);
+ assert.ok(api.show('lv').includes('Apply update'));
+ for(const tab of ['profile','az','sd','la','costs','chat'])assert.equal(api.show(tab),'');
+ loaded=false;assert.ok(api.show('lv').includes(' disabled'));loaded=true;
+ api.busy(true);assert.ok(api.show('lv').includes('Applying…'));api.busy(false);
+ CLOUD.admin=false;assert.equal(api.show('lv'),'');CLOUD.admin=true;
+ CLOUD.person='D';assert.equal(api.show('lv'),'');CLOUD.person='P';
+ CLOUD.guest=true;assert.equal(api.show('lv'),'');CLOUD.guest=false;
+ api.applied(true);assert.equal(api.show('lv'),'');api.applied(false);
+ assert.ok(html.includes('h += newYearAdminHTML(c.id);'));
+ const profile=html.split('<section class="card profile-page">')[1].split(" : c ? cityTab(c)")[0];
+ assert.ok(!profile.includes('newYearAdminHTML'));
+ assert.ok(profile.includes('data-act="toggle-log"'));
+ assert.ok(html.includes('newYearApplied=snap.exists()'));
+ assert.ok(html.includes('newYearResult=result;newYearApplied=true'));
+});
