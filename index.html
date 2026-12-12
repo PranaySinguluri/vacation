@@ -1579,6 +1579,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return '<section class="card"><h2>Guest · Read only</h2><p>View the trip itinerary. Private traveler information and editing are unavailable.</p></section><div class="tabs">'+CITIES.map(function(x){return '<button class="tab" data-act="tab" data-id="'+x.id+'">'+esc(x.name)+'</button>';}).join('')+'</div><section class="card"><h2>'+esc(c.name)+'</h2>'+(!CLOUD.loaded.places?'<p>Loading itinerary…</p>':cityPlaces(c.id).map(function(p){return '<div class="row between"><div><strong>'+esc(p.name)+'</strong><div class="sub">'+esc(p.date||p.checkIn||'')+' '+esc(p.time||p.checkInTime||'')+'</div></div></div>';}).join(''))+'</section>';
   }
   function onUser(user) {
+    newYearApplied=false;newYearResult='';
     sunsetState.seq++;sunsetState.id='';sunsetState.status='';
     parkingState.seq++;parkingState.city='';parkingState.rows=[];parkingState.status='';
     CLOUD.unsub.forEach(function (f) { try { f(); } catch (e) {} });
@@ -1592,6 +1593,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     fs.setDoc(fs.doc(db, 'trips', 'main', 'admin', 'check'), { at: new Date().toISOString() }).then(function () { return true; }, function () { return false; }).then(function (isAdmin) {
       if (CLOUD.user !== user) return;
       CLOUD.admin = isAdmin; ui.admin = isAdmin;
+      if(isAdmin)CLOUD.unsub.push(fs.onSnapshot(fs.doc(db,'trips','main','admin','new-year-plan-2027-v1'),function(snap){if(CLOUD.user===user){newYearApplied=snap.exists();softRender();}},function(){}));
       try { localStorage.setItem(ak, isAdmin ? '1' : '0'); } catch (e) {}
       softRender();
     });
@@ -1691,10 +1693,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     return updates;
   }
-  var newYearBusy=false,newYearResult='';
-  function newYearAdminHTML(){
-    if(!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready')return '';
-    return '<details class="card"><summary>Dec 31 – Jan 2 itinerary update</summary><p class="sub">Apply the confirmed Grand Canyon hotel and Antelope Canyon tour plus the proposed road trip. Existing matching stops will be updated. Expenses and other stops are unchanged.</p><p class="sub">Hotel occupancy requires confirmation. Akshaya airport drop-off and driving times are proposed.</p><ul class="list">'+NEW_YEAR_PLAN.map(function(p){return '<li>'+esc(p.date+' '+(p.time||'Time flexible')+' · '+p.name)+(p.booked?' · Booked':'')+'</li>';}).join('')+'</ul><button type="button" class="primary" data-act="apply-new-year-plan"'+(newYearBusy||!allLoaded()?' disabled':'')+'>'+(newYearBusy?'Applying…':'Apply itinerary update')+'</button><p class="sub" role="status">'+esc(newYearResult)+'</p></details>';
+  var newYearBusy=false,newYearResult='',newYearApplied=false;
+  function newYearAdminHTML(city){
+    if(city!=='lv'||newYearApplied||!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready')return '';
+    return '<section class="card"><div class="row between"><div><strong>Dec 31 – Jan 2</strong><div class="sub">One-time itinerary update</div></div><button type="button" class="btn" data-act="apply-new-year-plan"'+(newYearBusy||!allLoaded()?' disabled':'')+'>'+(newYearBusy?'Applying…':'Apply update')+'</button></div>'+(newYearResult?'<p class="sub" role="status">'+esc(newYearResult)+'</p>':'')+'</section>';
   }
   async function applyNewYearPlan(){
     if(newYearBusy||!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready'||!allLoaded())return;
@@ -1720,7 +1722,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         tx.set(marker,{at:at,by:'P',count:updates.length});
         return 'Applied '+updates.length+' itinerary stops. Shared trip updated.';
       });
-      if(CLOUD.user===account)newYearResult=result;
+      if(CLOUD.user===account){newYearResult=result;newYearApplied=true;ui.msg=result;}
     }catch(e){if(CLOUD.user===account)newYearResult='Not applied: '+String(e.message||e);}
     finally{newYearBusy=false;if(CLOUD.user===account)render();}
   }
@@ -2686,6 +2688,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="sub">Drive distances come from OpenStreetMap road routing when the page can reach it. Ones marked "estimate" are straight-line distance with a road allowance.</div></section></div>' : '');
 
 
+    h += newYearAdminHTML(c.id);
     h += shotCard(c);
 
     var ed = ui.editing ? placeById(ui.editing) : null;
@@ -3583,7 +3586,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<button class="tab" role="tab" data-act="tab" data-id="costs" aria-selected="' + (ui.tab === 'costs') + '">Expenses <span class="count">' + data.expenses.length + '</span></button></div>';
 
     var c = cityById(ui.tab);
-    h += ui.tab==='activity' ? activityHTML() : ui.tab==='chat' ? '<section id="chat-page" aria-label="Group chat"><header class="hero chat-hero"><div class="hero-in"><h1>Vacation</h1></div></header></section>' : ui.tab==='profile' ? '<section class="card profile-page"><h2>Profile</h2>'+(u?'<div class="acct-head">'+face('face big')+'<div class="main"><strong>'+esc(u.displayName||'You')+'</strong><div class="sub">'+esc(u.email||'')+'</div>'+(me?'<div class="sub">Traveling as '+esc(person(me))+'</div>':'')+(ui.admin?'<span class="adminpill">Admin</span>':'')+'</div></div><button data-act="invite">Invite friends</button><button data-act="toggle-log">Activity</button><button data-act="download-backup">Download trip backup</button>'+newYearAdminHTML()+'<button data-act="sign-out">Sign out</button>':'<p>Sign in to view your profile.</p>')+'</section>' : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
+    h += ui.tab==='activity' ? activityHTML() : ui.tab==='chat' ? '<section id="chat-page" aria-label="Group chat"><header class="hero chat-hero"><div class="hero-in"><h1>Vacation</h1></div></header></section>' : ui.tab==='profile' ? '<section class="card profile-page"><h2>Profile</h2>'+(u?'<div class="acct-head">'+face('face big')+'<div class="main"><strong>'+esc(u.displayName||'You')+'</strong><div class="sub">'+esc(u.email||'')+'</div>'+(me?'<div class="sub">Traveling as '+esc(person(me))+'</div>':'')+(ui.admin?'<span class="adminpill">Admin</span>':'')+'</div></div><button data-act="invite">Invite friends</button><button data-act="toggle-log">Activity</button><button data-act="download-backup">Download trip backup</button><button data-act="sign-out">Sign out</button>':'<p>Sign in to view your profile.</p>')+'</section>' : c ? cityTab(c) : ui.tab==='costs' ? sharedExpensesTab() : photosTab();
     if (!CLOUD.on) h += '<div class="row backup-actions"><button type="button" data-act="download-backup">Download trip backup</button><label class="btn">Restore local backup<input id="restore-backup" type="file" accept=".json,application/json" hidden></label></div>';
     if(helpRoot&&app.contains(helpRoot))document.body.appendChild(helpRoot);
     app.innerHTML = h+bottomNav();
