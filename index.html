@@ -859,7 +859,16 @@ body:has(#chat-page):has(#vac-help-form input:focus) #chat-page{bottom:var(--cha
 @media(prefers-color-scheme:dark){.num,.lpin:not(.stay):not(.sel){background:#A9C9F5;color:#0E1726}.lpin:not(.stay):not(.sel){border-color:#E8EFF9}}
 body:has(#chat-page) .hero.chat-hero{display:block;flex-shrink:0;width:100%;margin:0;border-radius:0;background:#12324d}#chat-page .chat-hero .hero-in{min-height:0;padding:8px 16px;gap:0}#chat-page .chat-hero h1{font-size:32px;margin:0;text-align:left}#chat-page #vac-help-panel{gap:8px}#chat-page #vac-help-messages{gap:8px}#chat-page #vac-help-messages p.chat-grouped{margin-top:-5px}#chat-page #vac-help-messages p{border-radius:12px 12px 12px 4px}#chat-page #vac-help-messages p.mine{border-radius:12px 12px 4px 12px;user-select:none;-webkit-touch-callout:none}#chat-page .chat-date{background:var(--surface);padding:3px 9px;border-radius:8px;opacity:1;color:var(--ink)}.chat-read-dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:80vw}#vac-help-messages p.mine,#vac-help-messages p.mine span,#vac-help-messages p.mine small,.chat-read-dialog,.chat-read-dialog *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.chat-read-dialog div{white-space:pre-line;line-height:1.8;margin-top:8px}.chat-read-dialog::backdrop{background:#0005}@media(prefers-color-scheme:light){#chat-page #vac-help-messages p:not(.mine) strong{color:var(--ink)!important}}
 
-/* Vacation motion: fast, local feedback; no motion on drag hit targets or input fields. */
+/* Vacation motion: fixed geometry, local visual feedback, and a persistent navigation highlight. */
+.vac-bottom { --nav-left:max(8px,env(safe-area-inset-left,0px)); --nav-right:max(8px,env(safe-area-inset-right,0px)); }
+.vac-nav-indicator { position:absolute;left:var(--nav-left);top:7px;width:calc((100% - var(--nav-left) - var(--nav-right)) / 5);height:48px;border-radius:14px;background:var(--primary-soft);pointer-events:none; }
+.vac-bottom button { z-index:1; }
+.city-progress { display:flex;align-items:center;gap:9px;margin-top:11px; }
+.city-progress-track { flex:1;height:5px;border-radius:6px;overflow:hidden;background:var(--line); }
+.city-progress-fill { display:block;width:100%;height:100%;border-radius:inherit;background:var(--primary);transform-origin:left center; }
+.city-progress-label { font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums; }
+.stops.reordering { position:relative; }
+
 @media (prefers-reduced-motion: no-preference) {
   .vac-bottom button, .tab, .primary, .sw-add, .tp-main {
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease-out;
@@ -867,6 +876,8 @@ body:has(#chat-page) .hero.chat-hero{display:block;flex-shrink:0;width:100%;marg
   .vac-bottom button:not(:disabled):active, .tab:not(:disabled):active,
   .primary:not(:disabled):active, .sw-add:not(:disabled):active, .tp-main:active { transform: scale(.97) }
   .stop { transition: border-color 150ms ease, box-shadow 150ms ease }
+  .stop:not(.dragging) .title, .stop-shortcuts button { transition: transform 130ms ease-out }
+  .stop:not(.dragging) .title:active, .stop-shortcuts button:active {transform:scale(.97)}
   .chat-photo-dialog[open], .chat-read-dialog[open] { animation: vacation-dialog-in 180ms cubic-bezier(.2,.75,.25,1) both }
   @keyframes vacation-dialog-in { from { opacity: .7; transform: scale(.98) } to { opacity: 1; transform: scale(1) } }
 }
@@ -2766,10 +2777,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   function cityTab(c) {
     var allStops = cityPlaces(c.id), list = allStops.filter(function (p) { return !p.completedAt; }), completed = allStops.filter(function (p) { return !!p.completedAt; }), h = '', route = routeURL(list);
     var sel = list.find(function (p) { return p.id === ui.sel; });
+    var progress=allStops.length?'<div class="city-progress"><div class="city-progress-track" role="progressbar" aria-label="Completed stops" aria-valuemin="0" aria-valuemax="'+allStops.length+'" aria-valuenow="'+completed.length+'"><span class="city-progress-fill" data-ratio="'+(completed.length/allStops.length)+'" style="transform:scaleX('+(completed.length/allStops.length)+')"></span></div><span class="city-progress-label">'+completed.length+' / '+allStops.length+' done</span></div>':'';
     h += '<section class="card cityhead"><div class="row between"><div><h2>' + esc(c.name) + '</h2><div class="sub">' + list.length + (list.length === 1 ? ' stop' : ' stops') + ' · drag the handle to change the order</div></div>' +
       '<div class="city-toolbar"><div class="city-toolbar-main"><button type="button" class="primary" data-act="add-stop" aria-expanded="' + !!(ui.adding || ui.editing) + '">+ Add stop</button>' +
       '<label class="btn shotbtn"><input type="file" id="shot-city" accept="image/*" hidden>Add from screenshot</label></div>' +
-      '</div></div><div class="route-compact"><span id="route-total">'+totalText(list,true)+'</span><button type="button" class="link" data-act="open-route">View route</button></div></section>' + (ui.routeOpen ? '<div class="edit-overlay route-overlay"><section class="edit-sheet route-sheet" role="dialog" aria-modal="true" aria-label="Route overview"><div class="row between"><h3>Route overview</h3><button type="button" data-act="close-route" aria-label="Close route">✕</button></div><div class="city-toolbar-secondary">' +
+      '</div></div><div class="route-compact"><span id="route-total">'+totalText(list,true)+'</span><button type="button" class="link" data-act="open-route">View route</button></div>'+progress+'</section>' + (ui.routeOpen ? '<div class="edit-overlay route-overlay"><section class="edit-sheet route-sheet" role="dialog" aria-modal="true" aria-label="Route overview"><div class="row between"><h3>Route overview</h3><button type="button" data-act="close-route" aria-label="Close route">✕</button></div><div class="city-toolbar-secondary">' +
       (list.length > 2 ? '<button type="button" data-act="optimize">Shortest order</button>' : '') +
       (route ? '<a class="btn" href="' + route + '" target="_blank" rel="noopener">Open route in Google Maps</a>' : '') + '</div>' +
       (function () {
@@ -3593,25 +3605,27 @@ if (typeof module !== 'undefined') module.exports = Core;
   function bottomNav(){
     var icons=['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>','<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/>','<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4z"/>','<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'];
     var entries=[['Trip','tab',cityById(ui.tab)?ui.tab:lastTripTab||CITIES[0].id,!!cityById(ui.tab)],['Expenses','tab','costs',ui.tab==='costs'],['Photos','tab','photos',ui.tab==='photos'],['Chat','tab','chat',ui.tab==='chat'],['Profile','tab','profile',ui.tab==='profile'||ui.tab==='activity']];
-    return '<nav class="vac-bottom" aria-label="Main navigation">'+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
+    var selected=entries.findIndex(function(e){return e[3];});
+    var highlight=selected<0?'':'<span class="vac-nav-indicator" aria-hidden="true" data-index="'+selected+'" style="transform:translateX('+(selected*100)+'%)"></span>';
+    return '<nav class="vac-bottom" aria-label="Main navigation">'+highlight+entries.map(function(e,i){return '<button type="button" data-act="'+e[1]+'" data-id="'+esc(e[2])+'" aria-pressed="'+e[3]+'"'+(i===3&&!helpRoot||i===4&&!CLOUD.user?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg>'+e[0]+(i===3?'<span class="chat-count"></span>':'')+'</button>';}).join('')+'</nav>';
   }
   function syncChatViewport(){if(!document.documentElement||!document.documentElement.style||!document.documentElement.style.setProperty)return;var v=window.visualViewport,active=!!document.getElementById('chat-page');document.documentElement.style.setProperty('--chat-keyboard',active&&v?Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px':'0px');document.documentElement.style.setProperty('--chat-top',active&&v?Math.max(0,v.offsetTop)+'px':'0px');}
   if(window.visualViewport&&window.visualViewport.addEventListener){window.visualViewport.addEventListener('resize',syncChatViewport);window.visualViewport.addEventListener('scroll',syncChatViewport);}
   if(window.addEventListener)window.addEventListener('resize',syncChatViewport);
 
   /* Presentation-only motion. Never change persisted state, focus, scroll or calculated amounts. */
-  var motionTab=null, motionModal=null, motionDrop=null, motionAnimations=new WeakMap(), motionActive=new Set();
+  var motionTab=null, motionModal=null, motionDrop=null, motionAdding=false, motionAnimations=new WeakMap(), motionActive=new Set();
   var motionPreference=typeof window.matchMedia==='function'?window.matchMedia('(prefers-reduced-motion: no-preference)'):null;
   function motionEnabled(){return !!motionPreference&&motionPreference.matches;}
   function motionCancel(el){
     var current=el&&motionAnimations.get(el);
     if(current){current.cancel();motionAnimations.delete(el);motionActive.delete(current);}
   }
-  function motionPlay(el,frames,duration){
+  function motionPlay(el,frames,duration,easing){
     if(!motionEnabled()||!el||typeof el.animate!=='function')return;
     motionCancel(el);
     try{
-      var animation=el.animate(frames,{duration:duration,easing:'cubic-bezier(.2,.75,.25,1)'});
+      var animation=el.animate(frames,{duration:duration,easing:easing||'cubic-bezier(.22,.82,.25,1)'});
       motionAnimations.set(el,animation);motionActive.add(animation);
       function release(){motionActive.delete(animation);if(motionAnimations.get(el)===animation)motionAnimations.delete(el);}
       animation.onfinish=release;animation.oncancel=release;
@@ -3619,7 +3633,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function motionReset(){
     motionActive.forEach(function(a){a.cancel();});motionActive.clear();
-    motionAnimations=new WeakMap();motionTab=null;motionModal=null;motionDrop=null;
+    motionAnimations=new WeakMap();motionTab=null;motionModal=null;motionDrop=null;motionAdding=false;
   }
   if(motionPreference&&motionPreference.addEventListener)motionPreference.addEventListener('change',function(){if(!motionEnabled())motionReset();});
   function motionStops(list){
@@ -3631,10 +3645,29 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     return out;
   }
+  // FLIP preserves stable card IDs; never animate the card being held by a pointer.
+  function motionAnimateStops(list,before,skip,force){
+    if(!list||!before||!motionEnabled())return;
+    var now=motionStops(list);
+    if(!force&&before.ids.join('|')===now.ids.join('|'))return;
+    Array.from(list.querySelectorAll('.stop[data-id]')).forEach(function(el){
+      if(el===skip)return;
+      var id=el.dataset.id;
+      motionCancel(el);
+      var r=el.getBoundingClientRect(),delta=before.top.get(id)-r.top;
+      // Bound motion to the visible viewport; offscreen cards should not fly into view.
+      if(r.bottom<0||r.top>(window.innerHeight||0))return;
+      if(!before.top.has(id)){motionPlay(el,[{opacity:.72,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],320);return;}
+      if(!Number.isFinite(delta)||Math.abs(delta)<2||Math.abs(delta)>Math.min(450,window.innerHeight||450))return;
+      motionPlay(el,[{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],380,'cubic-bezier(.2,.8,.24,1)');
+    });
+  }
   function motionCapture(){
     if(!motionEnabled()||!app.querySelector)return null;
     var line=app.querySelector('.sw-summary-line'),list=app.querySelector('#stops');
-    var state={tab:motionTab,modal:motionModal,stops:motionDrop||motionStops(list),drop:!!motionDrop,balance:line?line.textContent:null};
+    var indicator=app.querySelector('.vac-nav-indicator'),progress=app.querySelector('.city-progress-fill');
+    var state={tab:motionTab,modal:motionModal,adding:motionAdding,stops:motionDrop||motionStops(list),drop:!!motionDrop,balance:line?line.textContent:null,
+      navLeft:indicator?indicator.getBoundingClientRect().left:null,ratio:progress?Number(progress.dataset.ratio):null};
     motionDrop=null;return state;
   }
   function motionFinish(old){
@@ -3642,35 +3675,38 @@ if (typeof module !== 'undefined') module.exports = Core;
     var modal=ui.routeOpen?'route':ui.stopDetails?'details:'+ui.stopDetails:ui.editing?'stop:'+ui.editing:expenseFormOpen?'expense:'+(editingSharedExpense||'new'):null;
     var changedTab=old&&old.tab!==null&&old.tab!==ui.tab;
     var sameTab=old&&old.tab===ui.tab;
-    motionTab=ui.tab;motionModal=modal;
+    motionTab=ui.tab;motionModal=modal;motionAdding=!!ui.adding;
     if(changedTab){
-      // No transforms on the itinerary list or fixed chat view: preserve drag and keyboard geometry.
+      // No parent transforms on lists or fixed chat, which would change pointer/keyboard geometry.
       var targets=app.querySelectorAll('.cityhead, #stops, .completed-stops, .sw-expenses, .tripphotos, .pagehead, .profile-page, .activity-page, #chat-page');
-      Array.from(targets).forEach(function(el){motionPlay(el,[{opacity:.78},{opacity:1}],180);});
-      motionPlay(app.querySelector('.vac-bottom button[aria-pressed=true] svg'),[{transform:'translateY(2px)',opacity:.8},{transform:'translateY(0)',opacity:1}],180);
+      Array.from(targets).forEach(function(el){motionPlay(el,[{opacity:.52},{opacity:1}],300);});
+      var indicator=app.querySelector('.vac-nav-indicator');
+      if(indicator&&old.navLeft!==null){
+        var x=old.navLeft-indicator.getBoundingClientRect().left,index=Number(indicator.dataset.index);
+        if(Number.isFinite(x)&&Number.isFinite(index)&&Math.abs(x)>1){
+          motionPlay(indicator,[{transform:'translateX(calc('+(index*100)+'% + '+x+'px))'},{transform:'translateX('+(index*100)+'%)'}],390,'cubic-bezier(.22,.85,.25,1)');
+        }
+      }
+      motionPlay(app.querySelector('.vac-bottom button[aria-pressed=true] svg'),[{transform:'translateY(3px) scale(.91)',opacity:.8},{transform:'translateY(0) scale(1)',opacity:1}],280);
     }
     if(modal&&(!old||old.modal!==modal)){
-      motionPlay(app.querySelector('.edit-sheet'),[{opacity:.75,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],220);
+      motionPlay(app.querySelector('.edit-overlay'),[{backgroundColor:'rgba(10,24,48,0)'},{backgroundColor:'rgba(10,24,48,.52)'}],300);
+      motionPlay(app.querySelector('.edit-sheet'),[{opacity:.65,transform:'translateY(40px) scale(.985)'},{opacity:1,transform:'translateY(0) scale(1)'}],360,'cubic-bezier(.18,.85,.22,1)');
+    }
+    if(sameTab&&ui.adding&&!old.adding){
+      motionPlay(app.querySelector('#place-form'),[{opacity:.45,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],300);
     }
     if(sameTab&&!drag&&!changedTab){
-      var list=app.querySelector('#stops');
-      if(list){
-        var now=motionStops(list),before=old.stops;
-        if(old.drop||before.ids.join('|')!==now.ids.join('|')){
-          Array.from(list.querySelectorAll('.stop[data-id]')).forEach(function(el){
-            var id=el.dataset.id,r=el.getBoundingClientRect(),delta=before.top.get(id)-r.top;
-            // Large jumps/offscreen cards do not fly through the screen.
-            if(r.bottom<0||r.top>(window.innerHeight||0))return;
-            if(!before.top.has(id)){motionPlay(el,[{opacity:.72},{opacity:1}],180);return;}
-            if(!Number.isFinite(delta)||Math.abs(delta)<2||Math.abs(delta)>240)return;
-            motionPlay(el,[{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],240);
-          });
-        }
+      motionAnimateStops(app.querySelector('#stops'),old.stops,null,old.drop);
+      var progress=app.querySelector('.city-progress-fill');
+      if(progress&&old.ratio!==null){
+        var ratio=Number(progress.dataset.ratio);
+        if(Number.isFinite(ratio)&&Number.isFinite(old.ratio)&&ratio!==old.ratio)motionPlay(progress,[{transform:'scaleX('+old.ratio+')'},{transform:'scaleX('+ratio+')'}],420);
       }
       var line=app.querySelector('.sw-summary-line');
       if(line&&old.balance!==null&&line.textContent!==old.balance){
         // Show the exact new amount immediately; only its visual emphasis is animated.
-        motionPlay(line,[{opacity:.72},{opacity:1}],220);
+        motionPlay(line,[{opacity:.65},{opacity:1}],300);
       }
     }
   }
@@ -4535,8 +4571,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var next = index + (dx < 0 ? 1 : -1);
     if (index < 0 || next < 0 || next >= CITIES.length) return;
     citySwipeIgnoreClick = true;
+    // act() renders the new tab; a second render would cancel its entrance motion.
     act('tab', { id: CITIES[next].id });
-    render();
     setTimeout(function () { citySwipeIgnoreClick = false; }, 350);
   }, { passive: true });
   app.addEventListener('click', function (ev) {
@@ -4581,9 +4617,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     for (var i = 0; i < stops.length; i++) {
       var s = stops[i];
       if (s === card) continue;
-      var r = s.getBoundingClientRect(), mid = r.top + r.height / 2, cr = card.getBoundingClientRect();
-      if (y < mid && cr.top > r.top) { drag.list.insertBefore(card, s); drag.moved = true; break; }
-      if (y > mid && cr.top < r.top) { drag.list.insertBefore(card, s.nextSibling); drag.moved = true; break; }
+      var top = drag.list.getBoundingClientRect().top, itemTop=top+s.offsetTop, cardTop=top+card.offsetTop;
+      var mid=itemTop+s.offsetHeight/2;
+      if ((y<mid&&cardTop>itemTop)||(y>mid&&cardTop<itemTop)) {
+        var before=motionEnabled()?motionStops(drag.list):null;
+        drag.list.insertBefore(card,y<mid?s:s.nextSibling);
+        drag.moved=true;
+        motionAnimateStops(drag.list,before,card,true);
+        break;
+      }
     }
     Array.prototype.forEach.call(drag.list.querySelectorAll('.stop .num'), function (n, i) { n.textContent = i + 1; });
     if (y < 70) window.scrollBy(0, -14); else if (y > window.innerHeight - 70) window.scrollBy(0, 14);
@@ -4593,7 +4635,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var d = drag;
     drag = null;
     clearTimeout(d.timer);
-    if(d.active&&d.moved&&e.type!=='pointercancel'&&motionEnabled())motionDrop=motionStops(d.list);
+    if(d.active&&d.moved&&motionEnabled())motionDrop=motionStops(d.list);
     d.list.classList.remove('reordering');
     d.card.classList.remove('dragging');
     if (!d.active) { if (pendingRender && !interactionBusy()) render(); return; }

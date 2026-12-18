@@ -481,6 +481,40 @@ test('motion respects preference, stable IDs, navigation, drag and exact balance
  assert.match(html,/if\(newIds\.has\(d\.id\)\)motionPlay/);
  assert.match(html,/motionFinish\(oldMotion\)/);
 });
+test('polished motion: navigation pill, city progress, and live drag use actual stable geometry',()=>{
+ const start=html.indexOf('  /* Presentation-only motion.');
+ const end=html.indexOf('  function render() {',start);
+ const plays=[],pref={matches:true,addEventListener(){}};
+ const node=(id,top=100,attrs={})=>({
+  dataset:{id,...attrs},top,left:0,getBoundingClientRect(){return {top:this.top,bottom:this.top+120,left:this.left};},
+  animate(frames,options){const animation={cancel(){if(this.oncancel)this.oncancel();}};plays.push({node:this,frames,options});return animation;}
+ });
+ let cards=[node('a',100),node('b',230)],indicator=node('pill',0,{index:'0'}),progress=node('progress',0,{ratio:'0'}),sheet=node('sheet'),overlay=node('overlay'),form=node('form');
+ const list={querySelectorAll:()=>cards};
+ const app={querySelector:s=>s==='#stops'?list:s==='.vac-nav-indicator'?indicator:s==='.city-progress-fill'?progress:s==='.edit-sheet'?sheet:s.includes('edit-overlay')?overlay:s==='#place-form'?form:null,querySelectorAll:()=>[]};
+ const state={tab:'sd',routeOpen:false,editing:null,adding:false};
+ const api=Function('window','app','ui','var drag=null,expenseFormOpen=false,editingSharedExpense=null;'+html.slice(start,end)+
+  ';return {capture:motionCapture,finish:motionFinish,stops:motionStops,reflow:motionAnimateStops};')({matchMedia:()=>pref,innerHeight:800},app,state);
+ api.finish(api.capture());assert.equal(plays.length,0);
+ let before=api.capture();state.tab='costs';indicator=node('pill',0,{index:'1'});indicator.left=64;api.finish(before);
+ assert.equal(plays.at(-1).node,indicator);assert.equal(plays.at(-1).frames[0].transform,'translateX(calc(100% + -64px))');
+ assert.equal(plays.at(-1).frames[1].transform,'translateX(100%)');
+ before=api.capture();state.tab='sd';indicator=node('pill',0,{index:'0'});api.finish(before);
+ before=api.capture();progress=node('progress',0,{ratio:'0.5'});api.finish(before);
+ assert.equal(plays.at(-1).node,progress);assert.deepEqual(plays.at(-1).frames.map(x=>x.transform),['scaleX(0)','scaleX(0.5)']);
+ before=api.capture();state.adding=true;api.finish(before);assert.equal(plays.at(-1).node,form);
+ before=api.capture();state.adding=false;state.stopDetails='a';api.finish(before);assert.equal(plays.at(-1).node,sheet);assert.equal(plays.at(-2).node,overlay);
+ assert.match(plays.at(-1).frames[0].transform,/translateY\(40px\)/);
+ let held=cards[0],neighbor=cards[1];const snapshot=api.stops(list);held.top=230;neighbor.top=100;cards=[neighbor,held];
+ let count=plays.length;api.reflow(list,snapshot,held,true);
+ assert.equal(plays.length,count+1,'only shifted neighbor moves while pointer holds card');
+ assert.equal(plays.at(-1).node,neighbor);assert.equal(plays.at(-1).frames[0].transform,'translateY(130px)');
+ pref.matches=false;count=plays.length;api.reflow(list,snapshot,held,true);assert.equal(plays.length,count);
+ assert.match(html,/itemTop=top\+s\.offsetTop, cardTop=top\+card\.offsetTop/,'drag uses unanimated layout geometry');
+ assert.match(html,/role="progressbar" aria-label="Completed stops"/);
+ assert.match(html,/vac-nav-indicator" aria-hidden="true"/);
+ assert.doesNotMatch(html,/act\('tab', \{ id: CITIES\[next\]\.id \}\);\s*render\(\);/,'swipe navigation renders once so transitions can finish');
+});
 console.log('PASS animation regression: reduced motion, navigation, stops, expense updates, and chat');
 
 test('uniform itinerary details preserve actions and state across flows',()=>{
@@ -503,6 +537,8 @@ test('uniform itinerary details preserve actions and state across flows',()=>{
   h.act('stop-details',{id});h.act('edit-place',{id});assert.equal(h.ui.stopDetails,null);assert.equal(h.ui.editing,id);assert.match(app.innerHTML,/Edit Stop/);
   h.act('cancel-edit',{});h.act('complete-stop',{id});assert.ok(h.data.places.find(p=>p.id===id).completedAt);
   assert.match(app.innerHTML,/data-act="restore-stop" data-id="uniform-layout-test"/);
+  assert.match(app.innerHTML,/aria-label="Completed stops" aria-valuemin="0" aria-valuemax="\d+" aria-valuenow="[1-9]\d*"/);
+  assert.match(app.innerHTML,/vac-nav-indicator" aria-hidden="true" data-index="0"/);
   h.act('stop-details',{id});assert.equal(h.ui.stopDetails,id);h.act('restore-stop',{id});assert.ok(!h.data.places.find(p=>p.id===id).completedAt);assert.equal(h.ui.stopDetails,null);
   h.act('stop-details',{id});h.act('tab',{id:'costs'});assert.equal(h.ui.stopDetails,null);assert.doesNotMatch(app.innerHTML,/stop-details-overlay/);
   h.act('tab',{id:city});h.CLOUD.guest=true;h.act('stop-details',{id});assert.equal(h.ui.stopDetails,null,'guest cannot open traveler details');
