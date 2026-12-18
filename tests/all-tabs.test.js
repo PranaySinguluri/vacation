@@ -438,3 +438,47 @@ test('New Year apply action belongs only in Trip and disappears after applying',
  assert.ok(html.includes('newYearApplied=snap.exists()'));
  assert.ok(html.includes('newYearResult=result;newYearApplied=true'));
 });
+
+// Motion runs on a mocked visual layer: no Firebase or application state mutations.
+test('motion respects preference, stable IDs, navigation, drag and exact balances',()=>{
+ const start=html.indexOf('  /* Presentation-only motion.');
+ const end=html.indexOf('  function render() {',start);
+ assert.ok(start>=0&&end>start);
+ const plays=[],pref={matches:true,addEventListener(name,fn){this.changed=fn;}};
+ const node=(id,top=100,text='')=>({
+   dataset:{id},textContent:text,top, getBoundingClientRect(){return {top:this.top,bottom:this.top+100};},
+   animate(frames,options){const a={cancelled:false,cancel(){this.cancelled=true;if(this.oncancel)this.oncancel();}};plays.push({node:this,frames,options,a});return a;}
+ });
+ let cards=[node('a',100),node('b',220)],line=null,modal=null,targets=[],nav=node('nav');
+ const list={querySelectorAll:()=>cards};
+ const app={querySelector:s=>s==='#stops'?list:s==='.sw-summary-line'?line:s==='.edit-sheet'?modal:s.includes('aria-pressed')?nav:null,querySelectorAll:()=>targets};
+ const state={tab:'sd',routeOpen:false,editing:null,adding:false};
+ const api=Function('window','app','ui', 'var drag=null,expenseFormOpen=false,editingSharedExpense=null;'+html.slice(start,end)+
+  ';return {capture:motionCapture,finish:motionFinish,play:motionPlay,newIds:motionNewChatIds,cancel:motionCancel,reset:motionReset,drag:v=>drag=v,drop:v=>motionDrop=v,expense:v=>expenseFormOpen=v};')({matchMedia:()=>pref,innerHeight:800},app,state);
+ api.finish(api.capture());assert.equal(plays.length,0,'initial render is static');
+ let before=api.capture();cards=[node('a',103),node('b',223)];api.finish(before);assert.equal(plays.length,0,'weather/background refresh is static');
+ before=api.capture();cards=[node('b',103),node('a',223)];api.finish(before);assert.equal(plays.length,2,'same-city reorder animates two visible cards');
+ assert.equal(plays[0].frames[0].transform,'translateY(120px)');assert.equal(plays[1].frames[0].transform,'translateY(-120px)');
+ api.cancel(cards[0]);assert.equal(plays[0].a.cancelled,true,'pointer interaction cancels pending transform');
+ before=api.capture();api.drag({});cards=[node('a',100),node('b',220)];api.finish(before);assert.equal(plays.length,2,'active drag is never animated');api.drag(null);
+ before=api.capture();cards=[node('a',100),node('b',220),node('c',340)];api.finish(before);assert.equal(plays.at(-1).node.dataset.id,'c','new visible stop appears');
+ before=api.capture();cards=[node('b',1000),node('a',1120),node('c',1240)];let count=plays.length;api.finish(before);assert.equal(plays.length,count,'offscreen and large jumps are skipped');
+ before=api.capture();state.tab='costs';targets=[node('expenses')];line=node('balance',100,'You owe $10.00 overall');api.finish(before);assert.equal(plays.length,count+2,'tab and icon transition');
+ assert.equal(plays[count].frames[0].transform,undefined,'tab content has no transform');
+ before=api.capture();line=node('balance',100,'You owe $11.25 overall');api.finish(before);assert.equal(plays.at(-1).node,line);assert.equal(line.textContent,'You owe $11.25 overall','exact amount remains immediately visible');
+ before=api.capture();api.expense(true);modal=node('editor');api.finish(before);assert.equal(plays.at(-1).node,modal);
+ count=plays.length;before=api.capture();modal=node('editor');api.finish(before);assert.equal(plays.length,count,'open editor refresh does not replay');
+ assert.deepEqual([...api.newIds([],['a','b'])],[],'initial chat history static');
+ assert.deepEqual([...api.newIds(['a','b'],['older','a','b'])],[],'older history static');
+ assert.deepEqual([...api.newIds(['a','b'],['a','b'])],[],'read receipts static');
+ assert.deepEqual([...api.newIds(['a','b'],['a','b','c'])],['c']);
+ assert.deepEqual([...api.newIds(['a','b'],['x','y'])],[],'unanchored reconnect static');
+ assert.deepEqual([...api.newIds(['a'],['a','b','c','d','e','f','g'])],['c','d','e','f','g'],'bounded chat animation');
+ pref.matches=false;pref.changed();assert.ok(plays.every(p=>p.a.cancelled),'preference change cancels active animations');
+ count=plays.length;api.play(node('disabled'),[{opacity:0},{opacity:1}],180);assert.equal(plays.length,count);assert.equal(api.capture(),null);
+ pref.matches=true;assert.doesNotThrow(()=>api.play({animate(){throw Error('unsupported');}},[],120));
+ assert.match(html,/@media\s*\(prefers-reduced-motion: no-preference\)/);
+ assert.match(html,/if\(newIds\.has\(d\.id\)\)motionPlay/);
+ assert.match(html,/motionFinish\(oldMotion\)/);
+});
+console.log('PASS animation regression: reduced motion, navigation, stops, expense updates, and chat');
