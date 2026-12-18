@@ -482,3 +482,32 @@ test('motion respects preference, stable IDs, navigation, drag and exact balance
  assert.match(html,/motionFinish\(oldMotion\)/);
 });
 console.log('PASS animation regression: reduced motion, navigation, stops, expense updates, and chat');
+
+test('uniform itinerary details preserve actions and state across flows',()=>{
+ const priorCloud={...h.CLOUD},priorTab=h.ui.tab,priorPlaces=h.data.places.slice();
+ const city=h.CITIES[0].id, id='uniform-layout-test';
+ const example={id,city,kind:'stay',name:'A very long hotel and sightseeing itinerary title',note:'Long note is still available in full.',date:'2026-12-25',time:'15:00',checkOut:'2026-12-26',checkOutTime:'10:00',by:'P',lat:0,lng:0,needsBooking:true,booked:false};
+ try{
+  h.CLOUD.on=false;h.CLOUD.guest=false;h.CLOUD.state='off';h.CLOUD.user=null;
+  h.data.places.push(example);h.act('tab',{id:city});
+  assert.match(app.innerHTML,/class="tile-more" data-act="stop-details" data-id="uniform-layout-test"/);
+  assert.match(app.innerHTML,/class="grip" aria-label="Drag A very long hotel and sightseeing itinerary title to reorder"/);
+  assert.match(app.innerHTML,/when-needed/);
+  h.act('stop-live',{id});assert.equal(h.ui.stopDetails,null,'no camera: direct live action ignored');
+  h.act('stop-details',{id});assert.equal(h.ui.stopDetails,id);assert.match(app.innerHTML,/class="edit-sheet stop-details-sheet"/);
+  assert.match(app.innerHTML,/Long note is still available in full/);assert.match(app.innerHTML,/Check-out:/);
+  assert.match(app.innerHTML,/data-act="move" data-id="uniform-layout-test"/);
+  h.act('set-loc',{id});assert.equal(h.ui.locFor,id);assert.match(app.innerHTML,/class="locform" data-id="uniform-layout-test"/);
+  h.act('cancel-loc',{});assert.equal(h.ui.locFor,null);assert.equal(h.ui.stopDetails,id);
+  h.act('stop-details-close',{id});assert.equal(h.ui.stopDetails,null);assert.doesNotMatch(app.innerHTML,/stop-details-overlay/);
+  h.act('stop-details',{id});h.act('edit-place',{id});assert.equal(h.ui.stopDetails,null);assert.equal(h.ui.editing,id);assert.match(app.innerHTML,/Edit Stop/);
+  h.act('cancel-edit',{});h.act('complete-stop',{id});assert.ok(h.data.places.find(p=>p.id===id).completedAt);
+  assert.match(app.innerHTML,/data-act="restore-stop" data-id="uniform-layout-test"/);
+  h.act('stop-details',{id});assert.equal(h.ui.stopDetails,id);h.act('restore-stop',{id});assert.ok(!h.data.places.find(p=>p.id===id).completedAt);assert.equal(h.ui.stopDetails,null);
+  h.act('stop-details',{id});h.act('tab',{id:'costs'});assert.equal(h.ui.stopDetails,null);assert.doesNotMatch(app.innerHTML,/stop-details-overlay/);
+  h.act('tab',{id:city});h.CLOUD.guest=true;h.act('stop-details',{id});assert.equal(h.ui.stopDetails,null,'guest cannot open traveler details');
+ }finally{
+  Object.assign(h.CLOUD,priorCloud);h.data.places=priorPlaces;h.ui.tab=priorTab;h.ui.stopDetails=null;h.ui.stopDetailsLive=false;h.ui.locFor=null;h.ui.editing=null;
+ }
+});
+console.log('PASS uniform tile integration: details, location editing, completion, guest isolation and navigation');

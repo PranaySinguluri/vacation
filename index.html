@@ -870,6 +870,74 @@ body:has(#chat-page) .hero.chat-hero{display:block;flex-shrink:0;width:100%;marg
   .chat-photo-dialog[open], .chat-read-dialog[open] { animation: vacation-dialog-in 180ms cubic-bezier(.2,.75,.25,1) both }
   @keyframes vacation-dialog-in { from { opacity: .7; transform: scale(.98) } to { opacity: 1; transform: scale(1) } }
 }
+/* Uniform itinerary tiles: variable-length content stays in the Stop details sheet. */
+.stops { gap:8px; }
+.stops > .stop {
+  --tile-height:max(120px,7.5rem);
+  display:grid !important; grid-template-columns:minmax(0,1fr) 64px !important;
+  grid-template-rows:minmax(0,1fr) !important; align-items:stretch !important; gap:8px !important;
+  height:var(--tile-height) !important; min-height:var(--tile-height) !important; max-height:var(--tile-height) !important;
+  width:100%; border-radius:16px; padding:9px 11px !important; min-width:0;
+}
+.stops > .stop > .main {
+  grid-column:1 !important; grid-row:1 !important; display:grid !important;
+  grid-template-rows:19px minmax(0,1fr) 30px; align-items:center; gap:3px !important;
+  width:100% !important; min-width:0 !important; min-height:0; padding:0 !important;
+}
+.stop .tile-date {display:flex;align-items:center;gap:5px;min-width:0;height:19px;}
+.stop .tile-date .num {width:18px;height:18px;border-radius:6px;background:var(--bg);color:var(--muted);font:600 11px/18px var(--body);flex:0 0 18px;}
+.stop .tile-date .when {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;margin:0;font-size:11px;line-height:18px;font-weight:600;}
+.stop .stop-title-row {display:flex;align-items:center;min-width:0;min-height:0;}
+.stop .stop-title-row .title {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
+  line-height:19px;max-height:38px;font-size:15px;width:100%;text-align:left;padding:0;margin:0;
+}
+.stop .stop-title-row .title .bed {width:15px;height:15px;margin-right:4px;vertical-align:-2px;}
+.stops > .stop .stop-shortcuts {display:flex;flex-wrap:nowrap;align-items:center;gap:3px;height:30px;min-width:0;margin:0;}
+.stop .stop-shortcuts button {flex:none;white-space:nowrap;font-size:11px;line-height:16px;padding:4px 6px;height:28px;min-height:28px;border-radius:8px;}
+.stop .stop-shortcuts .tile-kind {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:11px;}
+.stop .stop-shortcuts .tile-more {margin-left:auto;font-size:17px;line-height:16px;width:28px;justify-content:center;background:transparent;border-color:transparent;color:var(--muted);}
+.stops > .stop > .side {
+  grid-column:2 !important;grid-row:1 !important;display:grid !important;grid-template-rows:41px 28px minmax(18px,1fr);
+  align-items:center !important;justify-items:center;align-self:stretch !important;gap:3px !important;
+  width:64px !important;min-width:64px !important;padding:0 0 0 6px !important;border-left:1px solid var(--line);
+}
+.stops > .stop > .side .map-pin-only {
+  width:40px !important;min-width:40px !important;height:40px !important;min-height:40px !important;
+  border-radius:10px;background:var(--primary-soft) !important;color:var(--primary);justify-self:center;padding:0 !important;margin:0 !important;
+}
+.stops > .stop > .side .map-pin-only svg {width:21px;height:21px;}
+.stops > .stop > .side > .wx {
+  width:100% !important;min-width:0;max-width:100% !important;padding:0 !important;margin:0 !important;gap:2px !important;
+  line-height:1.1 !important;justify-content:center !important;align-self:center !important;flex-wrap:wrap !important;
+}
+.stops > .stop > .side > .wx .wxt {font-size:12px !important;white-space:nowrap;}
+.stops > .stop > .side > .wx svg {width:15px !important;height:15px !important;flex:0 0 15px !important;}
+.stops > .stop > .side > .wx .wx-historical {font-size:10px !important;white-space:normal;line-height:12px;overflow-wrap:normal;text-align:center;}
+.stops > .stop > .side .grip {display:grid;place-items:center;align-self:center;justify-self:center;height:22px;width:32px;padding:0;margin:0;}
+.stops > .stop > .side .grip svg {transform:rotate(90deg);width:12px;height:18px;}
+.stops > .leg {min-height:24px;padding:0 0 0 25px;margin:-3px 0;font-size:12px;gap:4px 7px;}
+.stops > .leg .line {margin-left:-12px;margin-right:5px;min-height:20px;}
+.stops > .leg .warn {line-height:1.35;}
+.stops.reordering {gap:8px;}
+.stop-details-sheet {display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere;}
+.stop-details-sheet .edit-top {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;position:sticky;top:0;background:var(--surface);z-index:1;}
+.stop-details-sheet .edit-top h3{font-size:18px;flex:1;min-width:0}.stop-details-sheet .edit-top button{flex:none;min-height:40px;min-width:40px;justify-content:center;}
+.stop-details-sheet .stop-detail-name {font-size:18px;font-weight:750;line-height:1.35;margin:0;}
+.stop-details-sheet .stop-detail-actions {display:flex;flex-wrap:wrap;gap:8px;}
+.stop-details-sheet .stop-detail-actions button {min-height:40px;justify-content:center;}
+.stop-details-sheet .locform input {min-width:0;width:100%;}
+.stop-details-sheet .sunset-details {max-width:100%;overflow-wrap:anywhere;}
+@media(max-width:360px){
+  .stops > .stop {grid-template-columns:minmax(0,1fr) 58px !important;padding:9px 8px !important;gap:5px !important;}
+  .stops > .stop > .side {width:58px !important;min-width:58px !important;padding-left:3px !important;}
+  .stop .tile-date {gap:3px;}
+  .stop .tile-date .when {font-size:10.5px;}
+  .stop .stop-shortcuts button {padding-inline:4px;font-size:10.5px;}
+  .stop .stop-shortcuts .tile-more {width:23px;font-size:16px;}
+  .stop .stop-shortcuts .tile-kind {display:none;}
+}
+
 </style>
 </head>
 <body>
@@ -1276,7 +1344,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var legCache = {};
   try { legCache = JSON.parse(localStorage.getItem(LEGS_KEY) || '{}') || {}; } catch (e) {}
 
-  var ui = { routeOpen: false, tab: 'sd', menu: false, shot: null, albumEdit: null, undoOrder: null, linkOpen: null, linkEdit: null, showLog: false, adding: false, admin: false, adminOpen: false, share: false, sel: null, editing: null, editingExp: null, locFor: null, confirm: null, msg: '', importText: '', flightPerson: null, flightEditing: false, flightDraft: null, flightOCR: null, flightMsg: '' };
+  var ui = { stopDetails: null, stopDetailsLive: false, routeOpen: false, tab: 'sd', menu: false, shot: null, albumEdit: null, undoOrder: null, linkOpen: null, linkEdit: null, showLog: false, adding: false, admin: false, adminOpen: false, share: false, sel: null, editing: null, editingExp: null, locFor: null, confirm: null, msg: '', importText: '', flightPerson: null, flightEditing: false, flightDraft: null, flightOCR: null, flightMsg: '' };
   try { ui.admin = sessionStorage.getItem(ADMIN_KEY) === '1'; } catch (e) {}
   function restoreNavigation(){try{var saved=JSON.parse(sessionStorage.getItem('vacation.navigation')||'{}');if(cityById(saved.tab)||['costs','photos','chat','profile'].includes(saved.tab))ui.tab=saved.tab;return cityById(saved.city)?saved.city:null;}catch(e){return null;}}
   function persistNavigation(){try{sessionStorage.setItem('vacation.navigation',JSON.stringify({tab:ui.tab==='activity'?'profile':ui.tab,city:cityById(ui.tab)?ui.tab:lastTripTab}));}catch(e){}}
@@ -1592,6 +1660,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function onUser(user) {
     newYearApplied=false;newYearResult='';
+    ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;
     sunsetState.seq++;sunsetState.id='';sunsetState.status='';
     parkingState.seq++;parkingState.city='';parkingState.rows=[];parkingState.status='';
     CLOUD.unsub.forEach(function (f) { try { f(); } catch (e) {} });
@@ -1892,7 +1961,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var pendingRender = false, drag = null;
   function typing() { var a = document.activeElement; return !!(a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
-  function interactionBusy() { return typing() || !!drag || !!ui.adding || !!ui.editing || !!ui.editingExp || !!ui.flightEditing || !!expenseFormOpen; }
+  function interactionBusy() { return typing() || !!drag || !!ui.stopDetails || !!ui.adding || !!ui.editing || !!ui.editingExp || !!ui.flightEditing || !!expenseFormOpen; }
   function softRender() { if (interactionBusy()) pendingRender = true; else render(); }
   app.addEventListener('focusout', function () { setTimeout(function () { if (pendingRender && !interactionBusy()) render(); }, 0); });
 
@@ -2566,9 +2635,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     var current=val(c&&c.cloud_cover,0,100);
     return {time:t,zone:typeof j.timezone==='string'?j.timezone:'destination local time',cloud:cloud,rain:rain,current:current};
   }
-  function sunsetHTML(p){
+  function sunsetHTML(p,forceOpen){
     var cams=nearbyCams(p);if(!cams.length)return '';
-    var active=sunsetState.id===p.id;
+    var active=!!forceOpen||sunsetState.id===p.id;
     return '<details class="sunset-details"'+(active?' open':'')+'><summary>Live'+(cams.length?' · '+cams.length+(cams.length===1?' camera':' cameras'):'')+'</summary>'+
     '<div class="sub">Public scenery cameras; nearby views may differ. Check image timestamp and crowds yourself.</div>'+
     cams.map(function(c){return '<div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.name)+' · Watch live ↗</a> <span class="sub">'+(c.distance/1609.344).toFixed(1)+' mi approx.</span></div>';}).join('')+
@@ -2589,30 +2658,45 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   function stopHTML(p, i, n) {
-    var h = '<li class="stop' + (ui.sel === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
-      '<button type="button" class="grip" aria-label="Drag ' + esc(p.name) + ' to reorder">' + GRIP + '</button>' +
-      '<div class="num">' + (i + 1) + '</div><div class="main">' +
-      '<div class="stop-title-row"><button type="button" class="title" data-act="select" data-id="' + p.id + '">' + (p.kind === 'stay' ? BED : '') + esc(p.name) + '</button></div>' +
-      (p.note ? '<div class="sub">' + (p.kind === 'stay' && p.hotel ? 'Stay · ' : '') + esc(p.note) + '</div>' : '') + locLine(p) +
-      (p.by ? '<div class="by">Added by ' + esc(person(p.by)) + '</div>' : '') +
-      (p.date ? '<div class="when when-static ' + (p.needsBooking && !p.booked ? 'when-needed' : 'when-ready') + '">' +
-      esc(niceDate(p.date)) + (p.time ? ' · ' + esc(fmtClock(p.time)) : '') + '</div>' : '');
-    if (ui.locFor === p.id) {
-      h += '<form class="locform" data-id="' + p.id + '"><input id="loc-' + p.id + '" class="grow" value="' + esc(p.q || p.mapLink || '') + '" placeholder="Street address, Google Maps link, or lat, lng" aria-label="Location for ' + esc(p.name) + '">' +
-        '<button type="submit" class="primary">Save</button><button type="button" class="link" data-act="cancel-loc">Cancel</button>' +
-        '<small class="sub" style="flex-basis:100%">Street addresses work in Google Maps directions; only coordinates create an exact marker on the trip map. Short Google Maps links open directly.</small>' +
+    var day=p.date||p.checkIn||'',time=p.time||p.checkInTime||'';
+    var when=(day?niceDate(day):'')+(time?(day?' · ':'')+fmtClock(time):'');
+    var live=!!sunsetHTML(p),completed=!!p.completedAt,done=completed||stopTimePassed(p);
+    var kind=p.kind==='stay'?'Stay':p.kind==='activity'?'Activity':'Stop';
+    return '<li class="stop'+(ui.sel===p.id?' sel':'')+'" data-id="'+esc(p.id)+'"><div class="main">'+
+      '<div class="tile-date"><div class="num">'+(i+1)+'</div>'+
+      (when?'<div class="when when-static '+(p.needsBooking&&!p.booked?'when-needed':'when-ready')+'" title="'+esc(when)+'">'+esc(when)+'</div>':'')+'</div>'+
+      '<div class="stop-title-row"><button type="button" class="title" data-act="select" data-id="'+esc(p.id)+'" title="'+esc(p.name)+'" aria-label="Edit '+esc(p.name)+'">'+(p.kind==='stay'?BED:'')+esc(p.name)+'</button></div>'+
+      '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">Parking</button>'+
+      (live?'<button type="button" data-act="stop-live" data-id="'+esc(p.id)+'">Live</button>':'')+
+      (done?'<button type="button" data-act="'+(completed?'restore-stop':'complete-stop')+'" data-id="'+esc(p.id)+'">'+(completed?'Restore':'Done')+'</button>':'<span class="tile-kind">'+kind+'</span>')+
+      '<button type="button" class="tile-more" data-act="stop-details" data-id="'+esc(p.id)+'" aria-label="Details for '+esc(p.name)+'" title="Stop details">…</button></div></div>'+
+      '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to '+esc(p.name)+'" title="Directions" href="'+mapURL(p)+'" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></a>'+wxHTML(p)+
+      '<button type="button" class="grip" aria-label="Drag '+esc(p.name)+' to reorder">'+GRIP+'</button></div></li>';
+  }
+
+  function stopDetailsHTML(p,i,n){
+    var day=p.date||p.checkIn||'',time=p.time||p.checkInTime||'',completed=!!p.completedAt;
+    var h='<div class="edit-overlay stop-details-overlay"><section class="edit-sheet stop-details-sheet" role="dialog" aria-modal="true" aria-labelledby="stop-detail-heading">'+
+      '<div class="row between edit-top"><h3 id="stop-detail-heading">Stop details</h3><button type="button" id="stop-details-close" data-act="stop-details-close" data-id="'+esc(p.id)+'" aria-label="Close stop details">✕</button></div>'+
+      '<h4 class="stop-detail-name">'+esc(p.name)+'</h4>'+
+      (day||time?'<div class="sub">'+esc(day?niceDate(day):'')+(time?(day?' · ':'')+esc(fmtClock(time)):'')+'</div>':'')+
+      (p.kind==='stay'&&p.checkOut?'<div class="sub">Check-out: '+esc(niceDate(p.checkOut))+(p.checkOutTime?' · '+esc(fmtClock(p.checkOutTime)):'')+'</div>':'')+
+      (p.note?'<div class="sub">'+(p.kind==='stay'&&p.hotel?'Stay · ':'')+esc(p.note)+'</div>':'')+
+      (p.by?'<div class="sub">Added by '+esc(person(p.by))+'</div>':'')+locLine(p);
+    if(ui.locFor===p.id){
+      h+='<form class="locform" data-id="'+esc(p.id)+'"><input id="loc-'+esc(p.id)+'" class="grow" value="'+esc(p.q||p.mapLink||'')+'" placeholder="Street address, Google Maps link, or lat, lng" aria-label="Location for '+esc(p.name)+'">'+
+        '<button type="submit" class="primary">Save</button><button type="button" class="link" data-act="cancel-loc">Cancel</button>'+
+        '<small class="sub" style="flex-basis:100%">Street addresses work in Google Maps directions; only coordinates create an exact marker on the trip map. Short Google Maps links open directly.</small>'+
         '<div class="err" data-err hidden style="flex-basis:100%"></div></form>';
     }
-    if (ui.confirm === p.id) {
-      h += '<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="' + p.id + '">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
-    }
-    h += '<div class="stop-shortcuts"><button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">Parking</button>'+sunsetHTML(p)+'</div>';
-    h += '</div>' + '<div class="side">' + '<a class="btn chipbtn map-pin-only" aria-label="Directions to ' + esc(p.name) + '" title="Directions" href="' + mapURL(p) + '" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></a>' + wxHTML(p) +
-      '<div class="updown"><button type="button" data-act="move" data-id="' + p.id + '" data-dir="-1" aria-label="Move ' + esc(p.name) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button type="button" data-act="move" data-id="' + p.id + '" data-dir="1" aria-label="Move ' + esc(p.name) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>↓</button></div>' +
-      ((p.completedAt || stopTimePassed(p)) ? '<div class="hovertools"><button type="button" class="link" data-act="' + (p.completedAt ? 'restore-stop' : 'complete-stop') + '" data-id="' + p.id + '">' + (p.completedAt ? 'Restore' : 'Done') + '</button></div>' : '') +
-
-      '</div></li>';
+    if(ui.confirm===p.id)h+='<div class="row"><span class="sub">Remove this stop?</span><button type="button" class="link danger" data-act="delete-place" data-id="'+esc(p.id)+'">Yes, remove</button><button type="button" class="link" data-act="cancel">Keep</button></div>';
+    h+=sunsetHTML(p,ui.stopDetailsLive)+
+      '<div class="stop-detail-actions"><button type="button" data-act="edit-place" data-id="'+esc(p.id)+'">Edit stop</button>'+
+      '<button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">Parking</button>'+
+      '<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="-1" aria-label="Move '+esc(p.name)+' up"'+(i===0?' disabled':'')+'>↑</button>'+
+      '<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="1" aria-label="Move '+esc(p.name)+' down"'+(i===n-1?' disabled':'')+'>↓</button>'+
+      ((completed||stopTimePassed(p))?'<button type="button" data-act="'+(completed?'restore-stop':'complete-stop')+'" data-id="'+esc(p.id)+'">'+(completed?'Restore':'Done')+'</button>':'')+
+      '</div></section></div>';
     return h;
   }
 
@@ -2745,9 +2829,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       });
       h += '</ol>';
     } else if (!completed.length) h += '<div class="card"><p class="empty">No stops in ' + esc(c.name) + ' yet. Use Add stop to add the first one.</p></div>';
-    if (completed.length) h += '<details class="card completed-stops"><summary>Completed Stops (' + completed.length + ')</summary><ol class="stops">' +
+    if (completed.length) h += '<details class="card completed-stops" data-city="'+esc(c.id)+'"><summary>Completed Stops (' + completed.length + ')</summary><ol class="stops">' +
       completed.map(function (p, i) { return stopHTML(p, i, completed.length); }).join('') + '</ol></details>';
     if (editForm) h += editForm;
+    var detail=ui.stopDetails&&allStops.find(function(p){return p.id===ui.stopDetails;});
+    if(detail){var detailList=detail.completedAt?completed:list;h+=stopDetailsHTML(detail,detailList.indexOf(detail),detailList.length);}
     return h;
   }
 
@@ -3553,7 +3639,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function motionFinish(old){
     if(!motionEnabled()||!app.querySelector)return;
-    var modal=ui.routeOpen?'route':ui.editing?'stop:'+ui.editing:expenseFormOpen?'expense:'+(editingSharedExpense||'new'):null;
+    var modal=ui.routeOpen?'route':ui.stopDetails?'details:'+ui.stopDetails:ui.editing?'stop:'+ui.editing:expenseFormOpen?'expense:'+(editingSharedExpense||'new'):null;
     var changedTab=old&&old.tab!==null&&old.tab!==ui.tab;
     var sameTab=old&&old.tab===ui.tab;
     motionTab=ui.tab;motionModal=modal;
@@ -3597,6 +3683,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   function render() {
     var oldMotion=motionCapture();
+    var oldCompleted=app.querySelector?app.querySelector('.completed-stops[open]'):null,keepCompleted=!!oldCompleted&&oldCompleted.dataset.city===ui.tab;
     if(CLOUD.guest){motionReset();syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
     syncHelp(!CLOUD.on || (CLOUD.state === 'ready' && allLoaded()));
     persistNavigation();
@@ -3686,6 +3773,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!CLOUD.on) h += '<div class="row backup-actions"><button type="button" data-act="download-backup">Download trip backup</button><label class="btn">Restore local backup<input id="restore-backup" type="file" accept=".json,application/json" hidden></label></div>';
     if(helpRoot&&app.contains(helpRoot))document.body.appendChild(helpRoot);
     app.innerHTML = h+bottomNav();
+    if(keepCompleted){var nextCompleted=app.querySelector('.completed-stops');if(nextCompleted)nextCompleted.open=true;}
     if(helpRoot){
       var chatPage=document.getElementById('chat-page'),chatPanel=helpRoot.querySelector('section');
       if(chatPage){chatPage.appendChild(helpRoot);helpRoot.hidden=false;helpRoot.querySelector('#vac-help-toggle').click();}
@@ -3755,7 +3843,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     if (a === 'open-route') { ui.routeOpen=true; LEAF.fitKey=''; render(); return; }
     if (a === 'close-route') { ui.routeOpen=false; render(); return; }
-    if (a === 'tab') { ui.routeOpen=false;
+    if (a === 'tab') { ui.routeOpen=false;ui.stopDetails=null;ui.stopDetailsLive=false;
       if(d.id==='chat'&&!helpRoot)return;
       ui.menu=false;ui.showLog=false;ui.flightPerson=null;
       if(cityById(d.id))lastTripTab=d.id;
@@ -3764,7 +3852,13 @@ if (typeof module !== 'undefined') module.exports = Core;
       ui.tab = d.id; ui.undoOrder = null; ui.adding = false; ui.editing = null; ui.editingExp = null; ui.locFor = null; ui.sel = null;
       try { localStorage.setItem(TAB_KEY, d.id); } catch (e) {}
     }
-    else if (a === 'select') { ui.editing = d.id; ui.adding = false; ui.sel = d.id; }
+    else if (a === 'stop-details' || a === 'stop-live') {
+      var detailStop=placeById(d.id);
+      if(!detailStop||detailStop.city!==ui.tab||(a==='stop-live'&&!sunsetHTML(detailStop)))return;
+      ui.stopDetails=d.id;ui.stopDetailsLive=a==='stop-live';ui.locFor=null;ui.editing=null;ui.adding=false;ui.routeOpen=false;
+    }
+    else if (a === 'stop-details-close') { ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null; }
+    else if (a === 'select') { ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;ui.editing = d.id; ui.adding = false; ui.sel = d.id; }
     else if (a === 'expense-add' || a === 'expense-close' || a === 'expense-edit') {
       if(a!=='expense-close'&&CLOUD.on&&(CLOUD.state!=='ready'||!isPerson(me))){ui.msg='Sign in as a traveler to record shared expenses.';render();return;}
       if(a==='expense-edit'&&!data.expenses.some(function(e){return e.id===d.id;}))return;
@@ -3806,6 +3900,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (a === 'remove-spending') { spending = spending.filter(function (e) { return e.id !== d.id; }); saveSpending(); }
     else if (a === 'find-gas') { nearbyGas(); return; }
     else if (a === 'complete-stop' || a === 'restore-stop') {
+      ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;
       var cp = placeById(d.id);
       if (cp) {
         undoStop = { id: cp.id, name: cp.name, completedAt: cp.completedAt || null, deleted: false };
@@ -3828,15 +3923,16 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
     }
     else if (a === 'move') {
+      ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;
       var ids = cityPlaces(ui.tab).map(function (p) { return p.id; }), i = ids.indexOf(d.id), j = i + (+d.dir);
       if (i >= 0 && j >= 0 && j < ids.length) { ids.splice(j, 0, ids.splice(i, 1)[0]); reorderCity(ui.tab, ids); }
     }
-    else if (a === 'set-loc') ui.locFor = d.id;
+    else if (a === 'set-loc') {ui.stopDetails=d.id;ui.locFor=d.id;}
     else if (a === 'cancel-loc') ui.locFor = null;
     else if (a === 'ask') ui.confirm = d.id;
     else if (a === 'cancel') ui.confirm = null;
-    else if (a === 'add-stop') { ui.adding = ui.editing ? true : !ui.adding; ui.editing = null; results = []; active = -1; searchSeq++; }
-    else if (a === 'edit-place') { ui.editing = d.id; ui.adding = false; }
+    else if (a === 'add-stop') { ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;ui.adding = ui.editing ? true : !ui.adding; ui.editing = null; results = []; active = -1; searchSeq++; }
+    else if (a === 'edit-place') { ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;ui.editing = d.id; ui.adding = false; }
     else if (a === 'ask-edit-delete') {
       if (window.confirm('Remove this stop from the itinerary?')) {
         act('delete-place', { id: d.id });
@@ -3850,6 +3946,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       data.places = data.places.filter(function (p) { return p.id !== d.id; });
       data.deleted.push(d.id);
       if (ui.editing === d.id) ui.editing = null;
+      if(ui.stopDetails===d.id){ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;}
       if (ui.sel === d.id) ui.sel = null;
       save();
     }
@@ -3994,6 +4091,9 @@ if (typeof module !== 'undefined') module.exports = Core;
         if (over > 0) pop.style.left = (-over) + 'px'; else if (under > 0) pop.style.left = under + 'px';
       }
     }
+    if(a==='stop-details'||a==='stop-live'||a==='cancel-loc'){var dc=document.getElementById('stop-details-close');if(dc&&dc.focus)dc.focus();}
+    if(a==='set-loc'){var locField=document.getElementById('loc-'+d.id);if(locField&&locField.focus)locField.focus();}
+    if(a==='stop-details-close'&&d.id){Array.from(document.querySelectorAll('[data-act="stop-details"]')).some(function(t){if(t.dataset.id===d.id&&t.focus){t.focus();return true;}return false;});}
     if (a === 'add-stop' && ui.adding) { var nm = document.getElementById('place-name'); if (nm) nm.focus(); }
     if (a === 'edit-place' || a === 'edit-expense') {
       var f = document.getElementById(a === 'edit-place' ? 'place-form' : 'expense-form');
@@ -4001,7 +4101,20 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
   }
 
+  app.addEventListener('keydown',function(e){
+    if(!ui.stopDetails)return;
+    if(e.key==='Escape'){e.preventDefault();act('stop-details-close',{id:ui.stopDetails});return;}
+    if(e.key!=='Tab')return;
+    var sheet=document.querySelector('.stop-details-sheet');if(!sheet)return;
+    var focusable=Array.from(sheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary')).filter(function(el){return el.getClientRects().length>0;});
+    if(!focusable.length)return;
+    var first=focusable[0],last=focusable[focusable.length-1];
+    if(!sheet.contains(document.activeElement)){e.preventDefault();(e.shiftKey?last:first).focus();}
+    else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
   app.addEventListener('click', function (ev) {
+    if (ev.target.classList && ev.target.classList.contains('stop-details-overlay')) { act('stop-details-close',{id:ui.stopDetails}); return; }
     if (ev.target.classList && ev.target.classList.contains('expense-overlay')) { act('expense-close', {}); return; }
     if (ev.target.classList && ev.target.classList.contains('edit-overlay')) { act('cancel-edit', {}); return; }
     if (ui.menu && !ev.target.closest('.acctmenu') && !ev.target.closest('[data-act="toggle-menu"]')) {
