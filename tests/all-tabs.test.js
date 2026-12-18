@@ -513,6 +513,7 @@ test('polished motion: navigation pill, city progress, and live drag use actual 
  assert.match(html,/itemTop=top\+s\.offsetTop, cardTop=top\+card\.offsetTop/,'drag uses unanimated layout geometry');
  assert.match(html,/role="progressbar" aria-label="Completed stops"/);
  assert.match(html,/vac-nav-indicator" aria-hidden="true"/);
+ assert.doesNotMatch(html,/act\('tab', \{ id: CITIES\[next\]\.id \}\);\s*render\(\);/,'swipe navigation renders once so transitions can finish');
 });
 console.log('PASS animation regression: reduced motion, navigation, stops, expense updates, and chat');
 
