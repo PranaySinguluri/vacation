@@ -32,7 +32,8 @@ test('no automated crowd claims',()=>assert.match(sunsetHTML(p),/crowds yourself
 
 test('camera links do not contain weather controls',()=>assert.doesNotMatch(sunsetHTML(p),/sunset-weather/));
 const stopSource=s.slice(s.indexOf('  function stopHTML('),s.indexOf('  var parkingState'));
-const renderStop=new Function('ui','GRIP','BED','esc','locLine','person','niceDate','fmtClock','sunsetHTML','mapURL','wxHTML','stopTimePassed',stopSource+';return stopHTML;')({},'','',String,()=>'',String,String,String,sunsetHTML,()=> 'https://maps.google.com/?q=1,2',()=>'<span class="wx">15°C</span>',()=>false);
+const views=new Function('ui','GRIP','BED','esc','locLine','person','niceDate','fmtClock','sunsetHTML','mapURL','wxHTML','stopTimePassed',stopSource+';return {tile:stopHTML,details:stopDetailsHTML};')({},'','',String,()=>'',String,String,String,sunsetHTML,()=> 'https://maps.google.com/?q=1,2',()=>'<span class="wx">15°C</span>',()=>false);
+const renderStop=views.tile;
 for(const [kind,coords] of [['activity',p],['stay',p],['activity',{lat:0,lng:0}]]){
   test('map above independent trailing weather: '+kind+' '+coords.lat,()=>{
     const html=renderStop({...coords,id:'x',name:'Example',kind},0,2);
@@ -41,10 +42,37 @@ for(const [kind,coords] of [['activity',p],['stay',p],['activity',{lat:0,lng:0}]
     assert.match(html,/<div class="stop-shortcuts"><button[^>]*data-act="stop-parking" data-id="x"[^>]*>/);
     assert.equal((html.match(/class="wx"/g)||[]).length,1);
     assert.doesNotMatch(html,/Use as our stay|data-act="use-as-stay"/);
-    assert.match(html,/data-act="move"/);
-    if(coords.lat===0)assert.doesNotMatch(html,/sunset-details/);
+    assert.match(html,/class="grip" aria-label="Drag Example to reorder"/);
+    assert.match(html,/data-act="stop-details"/);
+    const details=views.details({...coords,id:'x',name:'Example',kind},0,2);
+    assert.match(details,/data-act="move"/);
+    assert.match(details,/data-dir="-1"[^>]*disabled/);
+    assert.doesNotMatch(html,/sunset-details/);
+    if(coords.lat===0){assert.doesNotMatch(html,/data-act="stop-live"/);assert.doesNotMatch(details,/sunset-details/);}
+    else{assert.match(html,/data-act="stop-live"/);assert.match(details,/sunset-details/);}
   });
 }
 test('completed stop retains restore action',()=>assert.match(renderStop({...p,name:'Example',kind:'activity',completedAt:'2026-12-01'},0,2),/data-act="restore-stop"/));
 
-test('map and weather use ten pixel vertical gap',()=>assert.match(s,/\.stop \.side\{display:flex;flex-direction:column;align-items:center;gap:10px;/));
+test('map and weather have stable independent grid rows',()=>{
+  assert.match(s,/\.stops > \.stop > \.side \{[\s\S]*?grid-template-rows:41px 28px minmax\(18px,1fr\)/);
+  assert.match(s,/\.stops > \.stop > \.side > \.wx \{/);
+});
+test('uniform tiles use one fixed height, eight pixel gap and two line titles',()=>{
+  const css=s.slice(s.indexOf('/* Uniform itinerary tiles:'));
+  assert.match(css,/--tile-height:max\(120px,7\.5rem\)/);
+  for(const prop of ['height','min-height','max-height'])assert.ok(css.includes(prop+':var(--tile-height) !important'));
+  assert.match(css,/\.stops \{ gap:8px; \}/);
+  assert.match(css,/border-radius:16px/);assert.match(css,/-webkit-line-clamp:2/);
+});
+test('full notes, author, check-out and location form retained in details',()=>{
+  const data={...p,id:'x',name:'A very long hotel name',kind:'stay',date:'2026-12-25',time:'15:00',checkOut:'2026-12-26',checkOutTime:'12:00',note:'Full note here',by:'P'};
+  const tile=views.tile(data,0,1),sheet=views.details(data,0,1);
+  assert.match(tile,/title="A very long hotel name"/);assert.doesNotMatch(tile,/Full note here/);
+  assert.match(sheet,/Full note here/);assert.match(sheet,/Added by P/);assert.match(sheet,/Check-out:/);
+  assert.match(sheet,/data-act="edit-place"/);assert.match(sheet,/aria-modal="true"/);
+});
+test('live details can be opened directly but never invent camera links',()=>{
+  assert.match(sunsetHTML(p,true),/<details class="sunset-details" open>/);
+  assert.equal(sunsetHTML({lat:0,lng:0,id:'x'},true),'');
+});
