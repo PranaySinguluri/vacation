@@ -931,6 +931,7 @@ body:has(#chat-page) .hero.chat-hero{display:block;flex-shrink:0;width:100%;marg
 .stops > .leg .line {margin-left:-12px;margin-right:5px;min-height:20px;}
 .stops > .leg .warn {line-height:1.35;}
 .stops.reordering {gap:8px;}
+.completed-stops .stop,.completed-stops .stop.dragging {cursor:default;}
 .stop-details-sheet {display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere;}
 .stop-details-sheet .edit-top {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;position:sticky;top:0;background:var(--surface);z-index:1;}
 .stop-details-sheet .edit-top h3{font-size:18px;flex:1;min-width:0}.stop-details-sheet .edit-top button{flex:none;min-height:40px;min-width:40px;justify-content:center;}
@@ -1839,6 +1840,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     data.places=data.places.map(function(p){var i=offsets[p.city]||0;offsets[p.city]=i+1;return cities[p.city][i];});
   }
   function cityPlaces(cid) { return sortScheduledSlots(data.places.filter(function (p) { return p.city === cid; })); }
+  function activeCityPlaces(cid) { return cityPlaces(cid).filter(function(p){return !p.completedAt;}); }
   function placeById(id) { return data.places.find(function (p) { return p.id === id; }); }
   function standalone() { try { return window.top === window.self && /^https?:$/.test(location.protocol); } catch (e) { return false; } }
 
@@ -2553,7 +2555,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     return start ? seq.slice(1) : seq;
   }
   function shortestOrder(cid) {
-    var list = cityPlaces(cid), stays = list.filter(function (p) { return p.kind === 'stay'; }), rest = list.filter(function (p) { return p.kind !== 'stay'; });
+    var list = activeCityPlaces(cid), stays = list.filter(function (p) { return p.kind === 'stay'; }), rest = list.filter(function (p) { return p.kind !== 'stay'; });
     var days = rest.filter(function (p) { return p.date; }).map(function (p) { return p.date; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
     var blocks = days.map(function (dd) { return rest.filter(function (p) { return p.date === dd; }); }).concat([rest.filter(function (p) { return !p.date; })]);
     var out = stays.slice(), cur = stays.find(hasLL) || null;
@@ -2682,7 +2684,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (done?'<button type="button" data-act="'+(completed?'restore-stop':'complete-stop')+'" data-id="'+esc(p.id)+'">'+(completed?'Restore':'Done')+'</button>':'<span class="tile-kind">'+kind+'</span>')+
       '<button type="button" class="tile-more" data-act="stop-details" data-id="'+esc(p.id)+'" aria-label="Details for '+esc(p.name)+'" title="Stop details">…</button></div></div>'+
       '<div class="side"><a class="btn chipbtn map-pin-only" aria-label="Directions to '+esc(p.name)+'" title="Directions" href="'+mapURL(p)+'" target="_blank" rel="noopener"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></a>'+wxHTML(p)+
-      '<button type="button" class="grip" aria-label="Drag '+esc(p.name)+' to reorder">'+GRIP+'</button></div></li>';
+      (completed?'<span class="grip-placeholder" aria-hidden="true"></span>':'<button type="button" class="grip" aria-label="Drag '+esc(p.name)+' to reorder">'+GRIP+'</button>')+'</div></li>';
   }
 
   function stopDetailsHTML(p,i,n){
@@ -2704,8 +2706,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     h+=sunsetHTML(p,ui.stopDetailsLive)+
       '<div class="stop-detail-actions"><button type="button" data-act="edit-place" data-id="'+esc(p.id)+'">Edit stop</button>'+
       '<button type="button" data-act="stop-parking" data-id="'+esc(p.id)+'">Parking</button>'+
-      '<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="-1" aria-label="Move '+esc(p.name)+' up"'+(i===0?' disabled':'')+'>↑</button>'+
-      '<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="1" aria-label="Move '+esc(p.name)+' down"'+(i===n-1?' disabled':'')+'>↓</button>'+
+      (completed?'':'<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="-1" aria-label="Move '+esc(p.name)+' up"'+(i===0?' disabled':'')+'>↑</button>'+
+      '<button type="button" data-act="move" data-id="'+esc(p.id)+'" data-dir="1" aria-label="Move '+esc(p.name)+' down"'+(i===n-1?' disabled':'')+'>↓</button>')+
       ((completed||stopTimePassed(p))?'<button type="button" data-act="'+(completed?'restore-stop':'complete-stop')+'" data-id="'+esc(p.id)+'">'+(completed?'Restore':'Done')+'</button>':'')+
       '</div></section></div>';
     return h;
@@ -3718,6 +3720,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   function render() {
+    if(drag)clearDragState(); // An explicit render may detach the list; discard its uncommitted order.
     var oldMotion=motionCapture();
     var oldCompleted=app.querySelector?app.querySelector('.completed-stops[open]'):null,keepCompleted=!!oldCompleted&&oldCompleted.dataset.city===ui.tab;
     if(CLOUD.guest){motionReset();syncHelp(false);app.innerHTML='<header class="hero"><div class="hero-in"><h1>Vacation</h1><button data-act="sign-out">Sign out</button></div></header>'+guestHTML();return;}
@@ -3825,15 +3828,33 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- Actions ---------- */
-  function reorderCity(cid, ids) {
-    var byId = {};
-    data.places.forEach(function (p) { byId[p.id] = p; });
-    var moved = sortScheduledSlots(ids.map(function (id) { return byId[id]; }).filter(Boolean));
-    var before=cityPlaces(cid).map(function(p){return p.id;});
-    if(JSON.stringify(before)===JSON.stringify(moved.map(function(p){return p.id;})))return;
-    data.places = data.places.filter(function (p) { return p.city !== cid; }).concat(moved);
-    logIt('reordered',cityName(cid)+' · '+moved.map(function(p){return p.name;}).join(' → '));data.log[data.log.length-1].kind='place';
-    save();
+  // Reordering is a permutation of the current active stops, never a replacement/deletion.
+  // Reject missing, duplicated, completed, foreign-city and stale IDs before mutating or saving.
+  function planCityReorder(cid, ids) {
+    if(!cityById(cid)||CLOUD.guest||(CLOUD.on&&CLOUD.state!=='ready')||!Array.isArray(ids))return null;
+    var allIds=new Set(data.places.map(function(p){return p.id;}));
+    if(allIds.size!==data.places.length)return null; // Do not compound existing corrupt data.
+    var before=activeCityPlaces(cid),byId=new Map(before.map(function(p){return [p.id,p];}));
+    if(ids.length!==before.length||new Set(ids).size!==ids.length||ids.some(function(id){return !byId.has(id);}))return null;
+    return {before:before,moved:sortScheduledSlots(ids.map(function(id){return byId.get(id);}))};
+  }
+  function reorderCity(cid, ids, mode) {
+    var plan=planCityReorder(cid,ids);
+    if(!plan)return false;
+    var before=plan.before,moved=plan.moved;
+    var changed=before.some(function(p,i){return p.id!==moved[i].id;}),metadataChanged=false;
+    if(mode==='restore'){
+      before.forEach(function(p){if(p.prevOrder){delete p.prevOrder;metadataChanged=true;}});
+    }else if(mode==='remember'&&changed&&!before.some(function(p){return p.prevOrder;})){
+      before.forEach(function(p,i){p.prevOrder=i+1;});
+    }
+    if(changed){
+      var i=0;
+      data.places=data.places.map(function(p){return p.city===cid&&!p.completedAt?moved[i++]:p;});
+      logIt('reordered',cityName(cid)+' · '+moved.map(function(p){return p.name;}).join(' → '));data.log[data.log.length-1].kind='place';
+    }
+    if(changed||metadataChanged)save();
+    return changed;
   }
   var ADMIN_ONLY = ['reset-member', 'start-trip'];
   function act(a, d) {
@@ -3960,8 +3981,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     else if (a === 'move') {
       ui.stopDetails=null;ui.stopDetailsLive=false;ui.locFor=null;
-      var ids = cityPlaces(ui.tab).map(function (p) { return p.id; }), i = ids.indexOf(d.id), j = i + (+d.dir);
-      if (i >= 0 && j >= 0 && j < ids.length) { ids.splice(j, 0, ids.splice(i, 1)[0]); reorderCity(ui.tab, ids); }
+      var ids = activeCityPlaces(ui.tab).map(function (p) { return p.id; }), i = ids.indexOf(d.id), j = i + (+d.dir);
+      if ((+d.dir===-1||+d.dir===1)&&i >= 0 && j >= 0 && j < ids.length) { ids.splice(j, 0, ids.splice(i, 1)[0]); reorderCity(ui.tab, ids); }
     }
     else if (a === 'set-loc') {ui.stopDetails=d.id;ui.locFor=d.id;}
     else if (a === 'cancel-loc') ui.locFor = null;
@@ -4004,29 +4025,21 @@ if (typeof module !== 'undefined') module.exports = Core;
     else if (a === 'admin-open') ui.adminOpen = true;
     else if (a === 'admin-close') ui.adminOpen = false;
     else if (a === 'optimize') {
-      var cl = cityPlaces(ui.tab), oldIds = cl.map(function (p) { return p.id; }), newIds = shortestOrder(ui.tab);
-      if (oldIds.join() === newIds.join()) { ui.msg = 'This is already the shortest order.'; }
+      var cl = activeCityPlaces(ui.tab), newIds = shortestOrder(ui.tab), before = driveMiles(cl);
+      if(!planCityReorder(ui.tab,newIds))ui.msg='The itinerary changed. Review the current stops before reordering.';
+      else if (!reorderCity(ui.tab,newIds,'remember')) ui.msg = 'This is already the shortest allowed order.';
       else {
-        var before = driveMiles(cl);
-        /* Remember the order from before, unless an earlier one is still waiting to be restored. */
-        if (!cl.some(function (p) { return p.prevOrder; })) cl.forEach(function (p, i) { p.prevOrder = i + 1; });
-        reorderCity(ui.tab, newIds);
-        var after = driveMiles(cityPlaces(ui.tab));
+        var after = driveMiles(activeCityPlaces(ui.tab));
         ui.msg = 'Reordered for the shortest drive: about ' + Math.round(after) + ' mi instead of ' + Math.round(before) + ' mi. Restore previous order puts it back.';
-
         LEAF.fitKey = '';
-        save();
       }
     }
     else if (a === 'undo-order') {
-      var rl = cityPlaces(ui.tab);
+      var rl = activeCityPlaces(ui.tab);
       if (rl.some(function (p) { return p.prevOrder; })) {
         var ids = rl.slice().sort(function (x, y) { return (x.prevOrder || 1e6) - (y.prevOrder || 1e6); }).map(function (p) { return p.id; });
-        rl.forEach(function (p) { delete p.prevOrder; });
-        reorderCity(ui.tab, ids);
-
-        LEAF.fitKey = '';
-        save();
+        if(!planCityReorder(ui.tab,ids))ui.msg='The itinerary changed. Review the current stops before restoring order.';
+        else {reorderCity(ui.tab,ids,'restore');LEAF.fitKey = '';}
       }
     }
     else if (a === 'shot-cancel') ui.shot = null;
@@ -4553,6 +4566,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     citySwipe = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, tab: ui.tab, horizontal: false };
   }, { passive: true });
   app.addEventListener('touchmove', function (ev) {
+    if(drag&&drag.active){citySwipe=null;return;}
     if (!citySwipe || ev.touches.length !== 1) return;
     var dx = ev.touches[0].clientX - citySwipe.x;
     var dy = ev.touches[0].clientY - citySwipe.y;
@@ -4563,7 +4577,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   app.addEventListener('touchend', function (ev) {
     var start = citySwipe;
     citySwipe = null;
-    if (!start || ev.changedTouches.length !== 1 || ui.tab !== start.tab || !start.horizontal) return;
+    if ((drag&&drag.active)||!start || ev.changedTouches.length !== 1 || ui.tab !== start.tab || !start.horizontal) return;
     var dx = ev.changedTouches[0].clientX - start.x;
     var dy = ev.changedTouches[0].clientY - start.y;
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
@@ -4588,27 +4602,32 @@ if (typeof module !== 'undefined') module.exports = Core;
     var card = e.target.closest('.stop[data-id]');
     if (!card || drag || e.isPrimary === false || (e.button && e.button !== 0)) return;
     if (e.target.closest('a,input,select,textarea,label,form,button:not(.grip):not(.title)')) return;
-    var g = card, list = card.parentNode;
-    if(list&&motionEnabled())Array.from(list.querySelectorAll('.stop[data-id]')).forEach(motionCancel);
-    if (!list) return;
+    var list = card.parentNode;
+    if(!list||list.id!=='stops'||list.dataset.city!==ui.tab||CLOUD.guest)return;
+    var initialIds=Array.from(list.querySelectorAll('.stop[data-id]')).map(function(s){return s.dataset.id;});
+    var plan=planCityReorder(ui.tab,initialIds);
+    if(!plan||!plan.before.some(function(p){return p.id===card.dataset.id;}))return;
+    if(motionEnabled())Array.from(list.querySelectorAll('.stop[data-id]')).forEach(motionCancel);
     var point = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-    drag = { card: card, list: list, moved: false, active: false, point: point, grip: g, mouse: e.pointerType === 'mouse' };
+    var d=drag={card:card,list:list,moved:false,active:false,aborted:false,point:point,city:ui.tab,owner:CLOUD.user,initialIds:initialIds,mouse:e.pointerType==='mouse'};
     function activate() {
-      if (!drag || drag.card !== card) return;
-      drag.active = true;
-      try { g.setPointerCapture(point.pointerId); } catch (x) {}
+      if(drag!==d||d.aborted||!app.contains(list)||ui.tab!==d.city||CLOUD.user!==d.owner)return;
+      d.active=true;
+      citySwipe=null;
+      // Capture on the stable list, not the card which moves within the list.
+      try { list.setPointerCapture(point.pointerId); } catch (x) {}
       list.classList.add('reordering');
       card.classList.add('dragging');
     }
-    drag.activate = activate;
-    if (!drag.mouse) drag.timer = setTimeout(activate, 420);
+    d.activate=activate;
+    if(!d.mouse)d.timer=setTimeout(activate,420);
   });
   app.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.point.pointerId) return;
     if (!drag.active) {
       if (Math.abs(e.clientY - drag.point.y) > 9 || Math.abs(e.clientX - drag.point.x) > 9) {
         if (drag.mouse) drag.activate();
-        else { clearTimeout(drag.timer); drag = null; }
+        else { clearTimeout(drag.timer); drag.aborted=true; }
       }
       if (!drag || !drag.active) return;
     }
@@ -4630,21 +4649,48 @@ if (typeof module !== 'undefined') module.exports = Core;
     Array.prototype.forEach.call(drag.list.querySelectorAll('.stop .num'), function (n, i) { n.textContent = i + 1; });
     if (y < 70) window.scrollBy(0, -14); else if (y > window.innerHeight - 70) window.scrollBy(0, 14);
   });
-  function endDrag(e) {
-    if (!drag || e.pointerId !== drag.point.pointerId) return;
-    var d = drag;
-    drag = null;
+  function clearDragState(){
+    var d=drag;
+    if(!d)return null;
+    drag=null; // Clear before releasing capture: lostpointercapture can fire while unwinding.
     clearTimeout(d.timer);
-    if(d.active&&d.moved&&motionEnabled())motionDrop=motionStops(d.list);
+    if(d.active){citySwipe=null;suppressTileClickUntil=Date.now()+350;}
     d.list.classList.remove('reordering');
     d.card.classList.remove('dragging');
-    if (!d.active) { if (pendingRender && !interactionBusy()) render(); return; }
-    suppressTileClickUntil = Date.now() + 350;
-    if (d.moved && e.type !== 'pointercancel') reorderCity(d.list.dataset.city, Array.prototype.map.call(d.list.querySelectorAll('.stop'), function (s) { return s.dataset.id; }));
+    try{if(d.list.hasPointerCapture(d.point.pointerId))d.list.releasePointerCapture(d.point.pointerId);}catch(x){}
+    return d;
+  }
+  function endDrag(e) {
+    if(!drag||(e.pointerId!=null&&e.pointerId!==drag.point.pointerId))return;
+    // Touch scrolling and lost capture are cancellation, never a persisted drop.
+    var d=drag,validContext=app.contains(d.list)&&ui.tab===d.city&&CLOUD.user===d.owner&&!CLOUD.guest;
+    if(d.active&&d.moved&&validContext&&motionEnabled())motionDrop=motionStops(d.list);
+    clearDragState();
+    if(!d.active){if(pendingRender&&!interactionBusy())render();return;}
+    if(e.type==='pointerup'&&d.moved&&validContext){
+      var current=activeCityPlaces(d.city).map(function(p){return p.id;});
+      // If another client changed the visible order or membership during drag, discard this stale drop.
+      if(current.length===d.initialIds.length&&current.every(function(id,i){return id===d.initialIds[i];})){
+        var ids=Array.from(d.list.querySelectorAll('.stop[data-id]')).map(function(s){return s.dataset.id;});
+        if(!planCityReorder(d.city,ids))ui.msg='The itinerary changed. Please try the reorder again.';
+        else reorderCity(d.city,ids);
+      }else ui.msg='The itinerary changed while dragging. Please try the reorder again.';
+    }
     render();
   }
-  app.addEventListener('pointerup', endDrag);
-  app.addEventListener('pointercancel', endDrag);
+  app.addEventListener('pointerup',endDrag);
+  app.addEventListener('pointercancel',endDrag);
+  app.addEventListener('lostpointercapture',function(e){if(drag&&e.target===drag.list)endDrag(e);});
+  if(window.addEventListener){
+    window.addEventListener('pointerup',endDrag); // Mouse released outside the app before capture.
+    window.addEventListener('pointercancel',endDrag);
+    window.addEventListener('blur',endDrag);
+    window.addEventListener('pagehide',endDrag);
+  }
+  if(document.addEventListener){
+    document.addEventListener('visibilitychange',function(){if(document.hidden)endDrag({type:'visibilitychange'});});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&drag){e.preventDefault();endDrag(e);}});
+  }
 
   if (standalone() && location.protocol === 'https:' && FIREBASE_CONFIG.apiKey) startCloud();
   else save();

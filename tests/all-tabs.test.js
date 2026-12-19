@@ -18,10 +18,12 @@ const app = {innerHTML:'',addEventListener:(name,fn)=>{(handlers[name] ||= []).p
 const storageData = new Map();
 const storage = {getItem:k=>storageData.get(k)||null,setItem:(k,v)=>storageData.set(k,String(v)),removeItem:k=>storageData.delete(k)};
 const document = {getElementById:id=>id==='app'?app:null,querySelector:()=>null,querySelectorAll:()=>[],activeElement:null};
-const window = {confirm:()=>true};window.top=window.self=window;
+const windowHandlers={},documentHandlers={};
+const window = {confirm:()=>true,innerHeight:800,scrollBy(){},addEventListener(n,f){(windowHandlers[n] ||= []).push(f);}};window.top=window.self=window;
+document.addEventListener=(n,f)=>{(documentHandlers[n] ||= []).push(f);};
 const location = {protocol:'file:',origin:'file://',pathname:'/index.html',hash:''};
 const noNetwork = ()=>new Promise(()=>{});
-const src = scripts[2].replace(/\}\)\(\);\s*$/, 'return {act,render,cityTab,photosTab,costsTab,sharedExpensesTab,spendingForm,activityHTML,expenseAuditHTML,data,ui,CITIES,PEOPLE,CLOUD,person,validExpense,validPayment,cleanExpense,cleanPayment,merge,exportData,cleanLink,setMe:function(id){me=id;}};})();');
+const src = scripts[2].replace(/\}\)\(\);\s*$/, 'return {act,render,cityTab,photosTab,costsTab,sharedExpensesTab,spendingForm,activityHTML,expenseAuditHTML,data,ui,CITIES,PEOPLE,CLOUD,person,validExpense,validPayment,cleanExpense,cleanPayment,merge,exportData,cleanLink,STAYS,activeCityPlaces,planCityReorder,reorderCity,shortestOrder,dragState:()=>drag,setMe:function(id){me=id;}};})();');
 assert.notEqual(src,scripts[2],'test hook inserted');
 const appContext = {document,window,localStorage:storage,sessionStorage:storage,location,navigator:{},fetch:noNetwork,Core,URL,Intl,TextEncoder,TextDecoder,Uint8Array,console,setTimeout:()=>0,clearTimeout:()=>{}};
 const h = vm.runInNewContext(src,appContext);
@@ -547,3 +549,189 @@ test('uniform itinerary details preserve actions and state across flows',()=>{
  }
 });
 console.log('PASS uniform tile integration: details, location editing, completion, guest isolation and navigation');
+
+
+// These scenarios exercise the actual production reorder function and event handlers.
+// No real trip IDs, network calls or Firebase writes are used.
+function reorderFixture(fn){
+ const prev={places:h.data.places,log:h.data.log,deleted:h.data.deleted,tab:h.ui.tab,cloud:{...h.CLOUD}};
+ const city=h.CITIES[0].id,other=h.CITIES[1].id;
+ const stop=(id,over={})=>({id,city,name:id,kind:'activity',lat:32.7,lng:-117.1,...over});
+ const a=stop('active-a',{kind:'stay'}),b=stop('active-b',{lat:34.1}),c=stop('active-c',{lat:32.8});
+ const done1=stop('done-a',{completedAt:'2026-12-18T00:00:00Z',note:'preserve me'});
+ const done2=stop('done-b',{completedAt:'2026-12-18T00:01:00Z'});
+ const outside=stop('other-city',{city:other});
+ const fixture=[a,done1,b,outside,done2,c];
+ try{
+  Object.assign(h.CLOUD,{on:false,guest:false,state:'off',user:null});
+  h.ui.tab=city;h.ui.stopDetails=null;h.ui.adding=false;h.ui.editing=null;
+  const seedTombstones=Array.from(h.STAYS,st=>st.id);
+  h.data.places=fixture.slice();h.data.log=[];h.data.deleted=seedTombstones.slice();
+  const active=()=>Array.from(h.activeCityPlaces(city),p=>p.id);
+  const all=()=>Array.from(h.data.places,p=>p.id).sort();
+  const expectPreserved=()=>{
+   assert.deepEqual(all(),fixture.map(p=>p.id).sort(),'every ID exactly once');
+   for(const p of [done1,done2,outside])assert.equal(h.data.places.find(x=>x.id===p.id),p,'untouched record object preserved');
+   assert.equal(done1.completedAt,'2026-12-18T00:00:00Z');assert.equal(done1.note,'preserve me');
+   assert.deepEqual(Array.from(h.data.deleted),seedTombstones,'reorder never writes a tombstone');
+  };
+  fn({city,other,a,b,c,done1,done2,outside,fixture,active,all,expectPreserved});
+ }finally{
+  if(h.dragState())for(const f of windowHandlers.blur||[])f({type:'blur'});
+  h.data.places=prev.places;h.data.log=prev.log;h.data.deleted=prev.deleted;h.ui.tab=prev.tab;
+  h.ui.stopDetails=null;h.ui.adding=false;h.ui.editing=null;h.ui.msg='';
+  Object.assign(h.CLOUD,prev.cloud);
+ }
+}
+test('active reorder is a permutation, preserving completed records and all other cities',()=>reorderFixture(x=>{
+ assert.equal(h.reorderCity(x.city,['active-c','active-a','active-b']),true);
+ assert.deepEqual(x.active(),['active-c','active-a','active-b']);x.expectPreserved();
+ assert.equal(h.data.log.length,1);
+ assert.equal(h.reorderCity(x.city,x.active()),false,'same order no-op');assert.equal(h.data.log.length,1);
+}));
+test('invalid, duplicate, stale, foreign and completed-only reorder requests never mutate',()=>reorderFixture(x=>{
+ const before=JSON.stringify(h.data.places),log=()=>h.data.log.length;
+ for(const [city,ids] of [
+  [undefined,['done-b','done-a']],[x.city,['done-b','done-a']],
+  [x.city,['active-a','active-a','active-b']],[x.city,['active-a','active-b']],
+  [x.city,['active-a','active-b','done-a']],[x.city,['active-a','active-b','other-city']],
+  [x.city,['active-a','active-b','missing']],[x.city,[]],[x.city,null],
+  [x.other,['active-a','active-b','active-c']],[x.city,['active-a','active-b','active-c','done-b']]
+ ]){
+  assert.equal(h.reorderCity(city,ids),false);assert.equal(JSON.stringify(h.data.places),before);assert.equal(log(),0);
+ }
+ h.CLOUD.guest=true;assert.equal(h.reorderCity(x.city,['active-c','active-b','active-a']),false);h.CLOUD.guest=false;
+ h.CLOUD.on=true;h.CLOUD.state='loading';assert.equal(h.reorderCity(x.city,['active-c','active-b','active-a']),false);h.CLOUD.on=false;
+ assert.equal(JSON.stringify(h.data.places),before);x.expectPreserved();
+ h.data.places.push({...x.a});const corrupt=JSON.stringify(h.data.places);
+ assert.equal(h.reorderCity(x.city,['active-c','active-b','active-a']),false,'preexisting duplicates fail closed');
+ assert.equal(JSON.stringify(h.data.places),corrupt);
+}));
+test('completed controls have no reorder actions; restore regains them; direct move preserves every stop',()=>reorderFixture(x=>{
+ h.render();assert.match(app.innerHTML,/class="grip-placeholder" aria-hidden="true"/);
+ assert.doesNotMatch(app.innerHTML,/aria-label="Drag done-[ab] to reorder"/);
+ h.act('stop-details',{id:x.done1.id});assert.doesNotMatch(app.innerHTML,/data-act="move" data-id="done-a"/);
+ const before=JSON.stringify(h.data.places);h.act('move',{id:x.done1.id,dir:-1});assert.equal(JSON.stringify(h.data.places),before);
+ h.act('move',{id:x.b.id,dir:-1});assert.deepEqual(x.active(),['active-b','active-a','active-c']);x.expectPreserved();
+ h.act('restore-stop',{id:x.done1.id});assert.match(app.innerHTML,/aria-label="Drag done-a to reorder"/);
+ assert.equal(h.data.places.length,x.fixture.length);
+ assert.ok(!x.done1.completedAt);
+}));
+test('shortest route and previous-order restore operate only on active stops',()=>reorderFixture(x=>{
+ const original=x.active();assert.deepEqual(Array.from(h.shortestOrder(x.city)).sort(),original.slice().sort());
+ h.act('optimize',{});assert.deepEqual(x.active(),['active-a','active-c','active-b']);x.expectPreserved();
+ assert.ok(x.a.prevOrder);assert.equal(x.done1.prevOrder,undefined);
+ h.act('undo-order',{});assert.deepEqual(x.active(),original);x.expectPreserved();
+ assert.ok([x.a,x.b,x.c].every(p=>!p.prevOrder));
+}));
+test('dated stops still auto-sort; reorder preserves unknown dates and completed data',()=>reorderFixture(x=>{
+ Object.assign(x.a,{kind:'activity',date:'2026-12-26',time:'10:00'});
+ Object.assign(x.b,{date:'2026-12-25',time:'10:00'});
+ h.reorderCity(x.city,['active-a','active-c','active-b']);
+ assert.deepEqual(x.active(),['active-b','active-c','active-a']);x.expectPreserved();
+}));
+
+function gestureFixture(x,{completed=false,touch=false}={}){
+ const classes=()=>{const set=new Set();return {add:v=>set.add(v),remove:v=>set.delete(v),contains:v=>set.has(v)}};
+ const ids=completed?['done-a','done-b']:x.active();
+ let capt=null;let capturedOnList=0,released=0;
+ const list={id:completed?'':'stops',dataset:completed?{}:{city:x.city},classList:classes(),
+  querySelectorAll(selector){return selector==='.stop .num'?cards.map(c=>c.num):cards.slice()},
+  getBoundingClientRect(){return {top:100}},
+  insertBefore(card,before){cards.splice(cards.indexOf(card),1);const i=before?cards.indexOf(before):-1;cards.splice(i<0?cards.length:i,0,card);},
+  setPointerCapture(id){capt=id;capturedOnList++},hasPointerCapture(id){return capt===id},releasePointerCapture(){capt=null;released++}};
+ const cards=ids.map(id=>({dataset:{id},classList:classes(),parentNode:list,num:{textContent:''},
+  closest(sel){return sel==='.stop[data-id]'?this:null},
+  get offsetTop(){return cards.indexOf(this)*130},get offsetHeight(){return 120},
+  get nextSibling(){return cards[cards.indexOf(this)+1]||null}}));
+ const target=cards[0];
+ const fire=(name,extra={})=>{for(const f of handlers[name]||[])f({type:name,target,pointerId:41,isPrimary:true,button:0,pointerType:touch?'touch':'mouse',clientX:100,clientY:110,preventDefault(){},...extra});};
+ const start=()=>fire('pointerdown');
+ const move=()=>fire('pointermove',{clientY:320});
+ return {list,cards,target,fire,start,move,captureCounts:()=>[capturedOnList,released]};
+}
+test('real pointer handlers reorder active tiles without deleting completed records',()=>reorderFixture(x=>{
+ const g=gestureFixture(x);g.start();assert.ok(h.dragState());g.move();
+ assert.equal(h.dragState().active,true);assert.deepEqual(g.captureCounts(),[1,0]);
+ assert.deepEqual(g.cards.map(p=>p.dataset.id),['active-b','active-a','active-c']);
+ g.fire('pointerup');assert.equal(h.dragState(),null);assert.deepEqual(g.captureCounts(),[1,1]);
+ assert.deepEqual(x.active(),['active-b','active-a','active-c']);x.expectPreserved();
+ // Pointerup bubbling to window does not write a second time.
+ const logs=h.data.log.length;for(const f of windowHandlers.pointerup)f({type:'pointerup',pointerId:41});assert.equal(h.data.log.length,logs);
+}));
+test('completed list rejects drag before pointer capture or mutation',()=>reorderFixture(x=>{
+ const g=gestureFixture(x,{completed:true});g.start();g.move();g.fire('pointerup');
+ assert.equal(h.dragState(),null);assert.deepEqual(g.captureCounts(),[0,0]);x.expectPreserved();assert.equal(h.data.log.length,0);
+}));
+for(const type of ['pointercancel','lostpointercapture','blur','pagehide','visibilitychange','Escape','render']){
+ test('interrupted drag '+type+' clears capture and never saves DOM order',()=>reorderFixture(x=>{
+  const original=x.active(),g=gestureFixture(x);g.start();g.move();assert.ok(h.dragState().moved);
+  if(type==='pointercancel')g.fire(type);
+  else if(type==='lostpointercapture')g.fire(type,{target:g.list});
+  else if(type==='render')h.render();
+  else if(type==='visibilitychange'){document.hidden=true;for(const f of documentHandlers.visibilitychange)f();document.hidden=false;}
+  else if(type==='Escape'){for(const f of documentHandlers.keydown)f({key:type,preventDefault(){}});}
+  else for(const f of windowHandlers[type])f({type});
+  assert.equal(h.dragState(),null);assert.deepEqual(g.captureCounts(),[1,1]);assert.deepEqual(x.active(),original);
+  assert.equal(h.data.log.length,0);x.expectPreserved();
+  const next=gestureFixture(x);next.start();assert.ok(h.dragState(),'new drag can start');next.fire('pointercancel');
+ }));
+}
+test('touch scroll before long press cancels activation; next gesture works',()=>reorderFixture(x=>{
+ const g=gestureFixture(x,{touch:true});g.start();g.move();assert.equal(h.dragState().aborted,true);
+ h.dragState().activate();assert.equal(h.dragState().active,false);
+ g.fire('pointerup');assert.equal(h.dragState(),null);assert.equal(h.data.log.length,0);x.expectPreserved();
+}));
+test('mouse released outside app before activation clears pending drag',()=>reorderFixture(x=>{
+ const g=gestureFixture(x);g.start();assert.ok(h.dragState());
+ for(const f of windowHandlers.pointerup)f({type:'pointerup',pointerId:41});
+ assert.equal(h.dragState(),null);assert.equal(h.data.log.length,0);x.expectPreserved();
+}));
+test('remote completion, addition, deletion or reorder during drag rejects stale drop',()=>reorderFixture(x=>{
+ for(const mutate of [
+  ()=>{x.b.completedAt='2026-12-18';},
+  ()=>{h.data.places.push({...x.a,id:'remote-new'});},
+  ()=>{h.data.places=h.data.places.filter(p=>p!==x.c);},
+  ()=>{h.data.places=[x.c,x.done1,x.b,x.outside,x.done2,x.a];}
+ ]){
+  h.data.places=x.fixture.slice();delete x.b.completedAt;h.data.log=[];
+  const g=gestureFixture(x);g.start();g.move();mutate();const latest=JSON.stringify(h.data.places);g.fire('pointerup');
+  assert.equal(h.dragState(),null);assert.equal(h.data.log.length,0);assert.equal(JSON.stringify(h.data.places),latest);
+ }
+}));
+console.log('PASS reorder safety: exact active permutation, completed/other-city integrity, route restore, stale drops and cancellation');
+
+test('cloud write batch after reorder contains no deletes or tombstones',()=>{
+ const extract=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+ const sorting=extract('  function scheduleKey(', '  function placeById(');
+ const reorder=extract('  function planCityReorder(', '  var ADMIN_ONLY');
+ const pushing=extract('  function stable(', '  function cloudErr(');
+ const run=Function('fixture','requested',`
+  var data={places:fixture.map(x=>({...x})),log:[]},COLS=['places','log'],synced={places:{},log:{}},writes=[],commits=0,ui={};
+  var CLOUD={guest:false,on:true,state:'ready',person:'P',db:{},fs:{
+    doc(db,...path){return path.join('/')},
+    writeBatch(){return {set(path,body){writes.push({kind:'set',path,body:{...body}})},delete(path){writes.push({kind:'delete',path})},commit(){commits++;return Promise.resolve()}}}
+  }};
+  function cityById(id){return id==='sd'||id==='la'?{id}:null} function cityName(id){return id;}
+  function logIt(act,text){data.log.push({id:'mock-log',act,text})}
+  function save(){normalizePlaceOrder();pushCloud()}function render(){}
+  ${sorting}${pushing}${reorder}
+  data.places.forEach(p=>{synced.places[p.id]=stable(body(p))});
+  var changed=reorderCity('sd',requested);
+  return {changed,writes,commits,places:data.places};
+ `);
+ const fixture=[
+  {id:'a',city:'sd',name:'A',order:1},
+  {id:'done',city:'sd',name:'Completed',order:2,completedAt:'2026-12-18'},
+  {id:'b',city:'sd',name:'B',order:3},
+  {id:'other',city:'la',name:'Other',order:1}
+ ];
+ const r=run(fixture,['b','a']);
+ assert.equal(r.changed,true);assert.equal(r.commits,1);
+ assert.deepEqual(r.places.map(p=>p.id),['b','done','a','other']);
+ assert.ok(r.writes.length>0);
+ assert.ok(r.writes.every(w=>w.kind==='set'&&!w.path.includes('/deleted/')&&!w.path.endsWith('/done')&&!w.path.endsWith('/other')));
+ assert.deepEqual(r.writes.filter(w=>w.path.includes('/places/')).map(w=>w.path.split('/').pop()).sort(),['a','b']);
+ const invalid=run(fixture,['b','done']);assert.equal(invalid.changed,false);assert.equal(invalid.commits,0);assert.deepEqual(invalid.writes,[]);
+});
+console.log('PASS cloud batch: only intended active order writes, no completed deletes, tombstones or other-city writes');
