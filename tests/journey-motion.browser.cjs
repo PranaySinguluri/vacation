@@ -1,17 +1,19 @@
 const {chromium,webkit}=require('playwright');
-const os=require('node:os');
+const http=require('node:http');
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const input=path.resolve(__dirname,'../index.html');
 const html=fs.readFileSync(input,'utf8');
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vac-journey-'));
-const testfile=path.join(dir,'index.html');
-fs.writeFileSync(testfile,html.replace(/\n  render\(\);\n\}\)\(\);\s*<\/script>\s*<\/body>/,'\n  window.__vacTest={act,render,softRender,ui,data,motionRefreshDelay};render();\n})();\n</script>\n</body>'));
+const fixture=html.replace(/\n  render\(\);\n\}\)\(\);\s*<\/script>\s*<\/body>/,'\n  window.__vacTest={act,render,softRender,ui,data,motionRefreshDelay};render();\n})();\n</script>\n</body>');
+assert.notEqual(fixture,html,'fixture hook inserted');
 (async()=>{
+const server=http.createServer((req,res)=>{if(req.url==='/'||req.url==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fixture);}else{res.writeHead(404);res.end();}});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
 const engine=process.env.VAC_BROWSER==='webkit'?webkit:chromium;
 const browser=await engine.launch({headless:true});
 try{
 const page=await browser.newPage({viewport:{width:430,height:932},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
-await page.route('**/*',r=>r.request().url().startsWith('file:')||r.request().url().startsWith('data:')?r.continue():r.abort());
+await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('data:')?r.continue():r.abort());
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{
  window.__plays=[];
@@ -21,7 +23,7 @@ await page.addInitScript(()=>{
   return animate.call(this,frames,options);
  };
 });
-await page.goto('file://'+testfile,{waitUntil:'domcontentloaded'});
+await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>!!window.__vacTest);
 await page.waitForTimeout(820);
 const getPlays=()=>page.evaluate(()=>window.__plays);
@@ -59,5 +61,5 @@ await page.evaluate(()=>{window.__plays=[];document.querySelector('[data-act=tab
 assert.equal((await getPlays()).length,0,'reduced motion disables animations');
 assert.deepEqual(errors,[],'no uncaught browser errors');
 console.log('PASS mobile viewport: directional cascade, refresh protection, tile-to-sheet geometry, inert exit, completion/check/progress, equal sizing, reversed direction, reduced motion');
-}finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exit(1)});
