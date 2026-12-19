@@ -457,7 +457,7 @@ test('motion respects preference, stable IDs, navigation, drag and exact balance
  const state={tab:'sd',routeOpen:false,editing:null,adding:false};
  const api=Function('window','app','ui', 'var drag=null,expenseFormOpen=false,editingSharedExpense=null;'+html.slice(start,end)+
   ';return {capture:motionCapture,finish:motionFinish,play:motionPlay,newIds:motionNewChatIds,cancel:motionCancel,reset:motionReset,drag:v=>drag=v,drop:v=>motionDrop=v,expense:v=>expenseFormOpen=v};')({matchMedia:()=>pref,innerHeight:800},app,state);
- api.finish(api.capture());assert.equal(plays.length,0,'initial render is static');
+ api.finish(api.capture());assert.equal(plays.length,2,'initial visible cards enter in a cascade');assert.deepEqual(plays.map(p=>p.options.delay),[0,48]);plays.length=0;
  let before=api.capture();cards=[node('a',103),node('b',223)];api.finish(before);assert.equal(plays.length,0,'weather/background refresh is static');
  before=api.capture();cards=[node('b',103),node('a',223)];api.finish(before);assert.equal(plays.length,2,'same-city reorder animates two visible cards');
  assert.equal(plays[0].frames[0].transform,'translateY(120px)');assert.equal(plays[1].frames[0].transform,'translateY(-120px)');
@@ -465,7 +465,7 @@ test('motion respects preference, stable IDs, navigation, drag and exact balance
  before=api.capture();api.drag({});cards=[node('a',100),node('b',220)];api.finish(before);assert.equal(plays.length,2,'active drag is never animated');api.drag(null);
  before=api.capture();cards=[node('a',100),node('b',220),node('c',340)];api.finish(before);assert.equal(plays.at(-1).node.dataset.id,'c','new visible stop appears');
  before=api.capture();cards=[node('b',1000),node('a',1120),node('c',1240)];let count=plays.length;api.finish(before);assert.equal(plays.length,count,'offscreen and large jumps are skipped');
- before=api.capture();state.tab='costs';targets=[node('expenses')];line=node('balance',100,'You owe $10.00 overall');api.finish(before);assert.equal(plays.length,count+2,'tab and icon transition');
+ before=api.capture();state.tab='costs';cards=[];targets=[node('expenses')];line=node('balance',100,'You owe $10.00 overall');api.finish(before);assert.equal(plays.length,count+2,'tab and icon transition');
  assert.equal(plays[count].frames[0].transform,undefined,'tab content has no transform');
  before=api.capture();line=node('balance',100,'You owe $11.25 overall');api.finish(before);assert.equal(plays.at(-1).node,line);assert.equal(line.textContent,'You owe $11.25 overall','exact amount remains immediately visible');
  before=api.capture();api.expense(true);modal=node('editor');api.finish(before);assert.equal(plays.at(-1).node,modal);
@@ -497,7 +497,7 @@ test('polished motion: navigation pill, city progress, and live drag use actual 
  const state={tab:'sd',routeOpen:false,editing:null,adding:false};
  const api=Function('window','app','ui','var drag=null,expenseFormOpen=false,editingSharedExpense=null;'+html.slice(start,end)+
   ';return {capture:motionCapture,finish:motionFinish,stops:motionStops,reflow:motionAnimateStops};')({matchMedia:()=>pref,innerHeight:800},app,state);
- api.finish(api.capture());assert.equal(plays.length,0);
+ api.finish(api.capture());assert.equal(plays.length,2);assert.equal(plays[1].options.delay,48);plays.length=0;
  let before=api.capture();state.tab='costs';indicator=node('pill',0,{index:'1'});indicator.left=64;api.finish(before);
  assert.equal(plays.at(-1).node,indicator);assert.equal(plays.at(-1).frames[0].transform,'translateX(calc(100% + -64px))');
  assert.equal(plays.at(-1).frames[1].transform,'translateX(100%)');
@@ -506,7 +506,7 @@ test('polished motion: navigation pill, city progress, and live drag use actual 
  assert.equal(plays.at(-1).node,progress);assert.deepEqual(plays.at(-1).frames.map(x=>x.transform),['scaleX(0)','scaleX(0.5)']);
  before=api.capture();state.adding=true;api.finish(before);assert.equal(plays.at(-1).node,form);
  before=api.capture();state.adding=false;state.stopDetails='a';api.finish(before);assert.equal(plays.at(-1).node,sheet);assert.equal(plays.at(-2).node,overlay);
- assert.match(plays.at(-1).frames[0].transform,/translateY\(40px\)/);
+ assert.match(plays.at(-1).frames[0].transform,/translateY\(96px\)/);
  let held=cards[0],neighbor=cards[1];const snapshot=api.stops(list);held.top=230;neighbor.top=100;cards=[neighbor,held];
  let count=plays.length;api.reflow(list,snapshot,held,true);
  assert.equal(plays.length,count+1,'only shifted neighbor moves while pointer holds card');

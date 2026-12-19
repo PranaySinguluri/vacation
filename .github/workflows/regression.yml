@@ -27,3 +27,26 @@ jobs:
           node tests/traveler-flights.test.js
           node --test tests/parking.test.js
           node --test tests/sunset.test.js
+
+  journey-motion-browser:
+    name: Journey motion (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise mobile-sized real browser motion
+        env:
+          VAC_BROWSER: ${{ matrix.browser }}
+        run: node tests/journey-motion.browser.cjs
