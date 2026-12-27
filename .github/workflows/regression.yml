@@ -19,6 +19,7 @@ jobs:
           node tests/expense-splits.test.js
           node tests/shared-expenses.test.js
           node tests/all-tabs.test.js
+          node --test tests/dec27-itinerary.test.js
           node tests/place-search.test.js
           node tests/location-input.test.js
           node tests/address-autocomplete.test.js
