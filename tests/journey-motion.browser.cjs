@@ -3,7 +3,7 @@ const http=require('node:http');
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const input=path.resolve(__dirname,'../index.html');
 const html=fs.readFileSync(input,'utf8');
-const fixture=html.replace(/\n  render\(\);\n\}\)\(\);\s*<\/script>\s*<\/body>/,'\n  window.__vacTest={act,render,softRender,ui,data,motionRefreshDelay};render();\n})();\n</script>\n</body>');
+const fixture=html.replace(/\n  render\(\);\n\}\)\(\);\s*<\/script>\s*<\/body>/,'\n  window.__vacTest={act,render,softRender,ui,data,motionRefreshDelay,motionEnabled};render();\n})();\n</script>\n</body>');
 assert.notEqual(fixture,html,'fixture hook inserted');
 (async()=>{
 const server=http.createServer((req,res)=>{if(req.url==='/'||req.url==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fixture);}else{res.writeHead(404);res.end();}});
@@ -55,7 +55,11 @@ const sizing=await page.locator('#stops .stop').evaluateAll(nodes=>nodes.map(n=>
 assert.ok(sizing.length>=2&&sizing.every(v=>v===sizing[0]),'uniform tile height after motion');
 await page.evaluate(()=>{window.__plays=[];document.querySelector('[data-act=tab][data-id=sd]').click();});
 plays=await getPlays();assert.ok(plays.some(x=>x.frames[0].transform?.includes('-64px')),'back direction reverses cascade');
-await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(70);
+await page.emulateMedia({reducedMotion:'reduce'});
+// WebKit can deliver media preference changes asynchronously. Wait for the real
+// preference and the app's animation gate, not an arbitrary 70 ms timer.
+await page.waitForFunction(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!window.__vacTest.motionEnabled());
+await page.waitForFunction(()=>document.querySelectorAll('.vac-motion-ghost').length===0);
 assert.equal(await page.locator('.vac-motion-ghost').count(),0);
 await page.evaluate(()=>{window.__plays=[];document.querySelector('[data-act=tab][data-id=la]').click();document.querySelector('#stops .tile-more').click();});
 assert.equal((await getPlays()).length,0,'reduced motion disables animations');
