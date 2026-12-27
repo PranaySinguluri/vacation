@@ -1699,7 +1699,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (CLOUD.user !== user) return;
       CLOUD.admin = isAdmin; ui.admin = isAdmin;
       if(isAdmin)CLOUD.unsub.push(fs.onSnapshot(fs.doc(db,'trips','main','admin','new-year-plan-2027-v1'),function(snap){if(CLOUD.user===user){newYearApplied=snap.exists();softRender();}},function(){}));
-      if(isAdmin)CLOUD.unsub.push(fs.onSnapshot(fs.doc(db,'trips','main','admin','la-dec27-plan-2026-v1'),function(snap){if(CLOUD.user===user){dec27Applied=snap.exists();softRender();}},function(){}));
+      if(isAdmin)CLOUD.unsub.push(fs.onSnapshot(fs.doc(db,'trips','main','admin','la-dec27-plan-2026-v2'),function(snap){if(CLOUD.user===user){dec27Applied=snap.exists();softRender();}},function(){}));
       try { localStorage.setItem(ak, isAdmin ? '1' : '0'); } catch (e) {}
       softRender();
     });
@@ -1839,17 +1839,20 @@ if (typeof module !== 'undefined') module.exports = Core;
     {id:'s-griffith-observatory',name:'Griffith Observatory',complete:true},
     {id:'la27-in-n-out',name:'In-N-Out Burger',aliases:['In-N-Out','In and Out','In N Out','In-N-Out Burger Hollywood','In-N-Out Hollywood','In and Out Burger','In and Out Burgers','In-N-Out Burgers'],complete:true},
     {id:'s-urban-light-at-lacma',name:'Urban Light at LACMA',aliases:['Urban Light','Urban Lights','LACMA Urban Light','LACMA Urban Lights'],complete:true},
-    {id:'s-hollywood-sign-and-walk-of-fame',name:'Hollywood Walk of Fame',aliases:['Hollywood Sign and Walk of Fame','Walk of Fame'],time:'10:00',lat:34.10208,lng:-118.340955,q:'TCL Chinese Theatre, 6925 Hollywood Blvd, Los Angeles, CA'},
-    {id:'s-beverly-hills',name:'Beverly Hills & Rodeo Drive',aliases:['Beverly Hills','Beverly Hills Sign','Beverly Gardens Park','Rodeo Drive'],time:'11:00',lat:34.071586,lng:-118.403114,q:'Beverly Hills Sign, Beverly Gardens Park, Beverly Hills, CA'},
-    {id:'s-santa-monica-pier',name:'Santa Monica Pier',aliases:['Santa Monica'],time:'12:00',lat:34.010086,lng:-118.496155,q:'Santa Monica Pier, Santa Monica, CA',note:'Lunch around 1:30 PM PT.'},
-    {id:'s-malibu-and-el-matador-beach',name:'El Matador Beach',aliases:['Malibu and El Matador Beach','El Matador State Beach','El Matador','Malibu'],time:'15:30',lat:34.038205,lng:-118.874719,q:'El Matador State Beach, 32350 Pacific Coast Highway, Malibu, CA',note:'Sunset ~4:53 PM PT; parking closes at sunset. Return to car before closing.'},
+    {id:'la27-depart-hotel',name:'Depart hotel',aliases:['Hotel departure','Leave hotel'],time:'09:00',note:'Check out and load luggage before leaving.'},
+    {id:'la27-hollywood-sign',name:'Hollywood Sign — Lake Hollywood Park',aliases:['Hollywood Sign','Lake Hollywood Park','Hollywood Sign Viewpoint'],time:'09:30',lat:34.126324,lng:-118.326136,q:'Lake Hollywood Park, 3160 Canyon Lake Drive, Los Angeles, CA',note:'Hollywood Sign photo viewpoint; follow posted parking rules.'},
+    {id:'s-hollywood-sign-and-walk-of-fame',name:'Hollywood Walk of Fame',aliases:['Hollywood Sign and Walk of Fame','Walk of Fame'],time:'10:15',lat:34.10208,lng:-118.340955,q:'TCL Chinese Theatre, 6925 Hollywood Blvd, Los Angeles, CA'},
+    {id:'s-beverly-hills',name:'Beverly Hills & Rodeo Drive',aliases:['Beverly Hills','Beverly Hills Sign','Beverly Gardens Park','Rodeo Drive'],time:'11:15',lat:34.071586,lng:-118.403114,q:'Beverly Hills Sign, Beverly Gardens Park, Beverly Hills, CA'},
+    {id:'s-santa-monica-pier',name:'Santa Monica Pier',aliases:['Santa Monica'],time:'12:30',lat:34.010086,lng:-118.496155,q:'Santa Monica Pier, Santa Monica, CA',note:'Depart for Malibu 2 PM PT.',replaceNote:'Lunch around 1:30 PM PT.'},
+    {id:'s-malibu-and-el-matador-beach',name:'El Matador Beach',aliases:['Malibu and El Matador Beach','El Matador State Beach','El Matador','Malibu'],time:'15:15',lat:34.038205,lng:-118.874719,q:'El Matador State Beach, 32350 Pacific Coast Highway, Malibu, CA',note:'Sunset ~4:53 PM PT; parking closes at sunset. Return to car before closing.'},
     {id:'la27-drive-phoenix',name:'Drive to Phoenix',aliases:['Drive home to Phoenix','Drive back to Phoenix','Los Angeles to Phoenix','LA to Phoenix'],time:'17:00',lat:33.4484,lng:-112.0740,q:'Phoenix, AZ',note:'Depart Malibu 5 PM PT. Dinner/fuel en route. ETA Dec 28, 1–2 AM MST with stops; AZ is 1 hour ahead.'}
   ];
-  function buildDec27Updates(places,deleted,markedAt){
+  function buildDec27Updates(places,deleted,markedAt,previousApplied){
     var norm=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
     var updates=[],used={},maxOrder=0;
     places.forEach(function(p){if(p.city==='la')maxOrder=Math.max(maxOrder,Number(p.order)||0);});
     LA_DEC27_PLAN.forEach(function(item){
+      if(previousApplied&&item.complete)return;
       var names=[item.name].concat(item.aliases||[]).map(norm);
       var matches=places.filter(function(p){return p.id===item.id||((p.city==='la'||(item.id==='la27-drive-phoenix'&&p.city==='az'&&p.date==='2026-12-27'))&&names.indexOf(norm(p.name))>=0);});
       if(matches.length>1)throw Error('Multiple matching stops: '+item.name+'. Resolve duplicates before applying.');
@@ -1858,17 +1861,25 @@ if (typeof module !== 'undefined') module.exports = Core;
       if(deleted[id])throw Error('Previously deleted stop: '+item.name+'. Restore it manually before applying.');
       if(old&&(old.kind==='stay'||(old.city!=='la'&&!(item.id==='la27-drive-phoenix'&&old.city==='az'&&old.date==='2026-12-27'))))throw Error('Unexpected match: '+item.name);
       if(old&&item.id==='la27-drive-phoenix'&&old.date&&old.date!=='2026-12-27')throw Error('Existing Phoenix drive is on a different date.');
+      if(previousApplied&&!old&&['la27-depart-hotel','la27-hollywood-sign'].indexOf(item.id)<0)throw Error('Previously scheduled stop is missing: '+item.name+'. Review it before updating.');
+      if(previousApplied&&old&&old.completedAt)return;
+      if(previousApplied&&old&&old.date&&old.date!=='2026-12-27')throw Error('Existing stop is on a different date: '+item.name);
       var patch={};
       if(!old){patch={city:'la',name:item.name,lat:null,lng:null,note:'',date:'',time:'',q:'',pin:false,order:++maxOrder};}
       if(item.complete){
         if(!old||!old.completedAt)patch.completedAt=markedAt;
       }else{
-        patch.city='la';patch.name=item.name;patch.date='2026-12-27';patch.time=item.time;
-        if(old&&old.city!=='la')patch.order=++maxOrder;
-        if(!old||!old.mapLink){patch.q=item.q;}
-        if(!old||!hasLL(old)){patch.lat=item.lat;patch.lng=item.lng;patch.pin=false;patch.geo='';}
+        patch.date='2026-12-27';patch.time=item.time;
+        if(!old||!previousApplied){
+          patch.city='la';patch.name=item.name;
+          if(old&&old.city!=='la')patch.order=++maxOrder;
+          if(!old||!old.mapLink){patch.q=item.q||'';}
+          if((!old||!hasLL(old))&&Number.isFinite(item.lat)&&Number.isFinite(item.lng)){patch.lat=item.lat;patch.lng=item.lng;patch.pin=false;patch.geo='';}
+        }
+        if(item.id==='la27-hollywood-sign'){patch.name=item.name;patch.q=item.q;patch.lat=item.lat;patch.lng=item.lng;patch.mapLink='';patch.pin=false;patch.geo='';}
         if(item.note){
           var oldNote=String(old&&old.note||'');
+          if(item.replaceNote)oldNote=oldNote.split(' · ').filter(function(n){return n!==item.replaceNote;}).join(' · ');
           patch.note=oldNote.indexOf(item.note)>=0?oldNote:[oldNote,item.note].filter(Boolean).join(' · ');
           if(patch.note.length>140)throw Error('Existing note too long: '+item.name+'. Edit it before applying.');
         }
@@ -1881,18 +1892,20 @@ if (typeof module !== 'undefined') module.exports = Core;
   var dec27Busy=false,dec27Result='',dec27Applied=false;
   function dec27AdminHTML(city){
     if(city!=='la'||dec27Applied||!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready')return '';
-    return '<section class="card"><div class="row between"><div><strong>Dec 27 itinerary</strong><div class="sub">Mark visited stops done and update today’s schedule</div></div><button type="button" class="btn" data-act="apply-dec27-plan"'+(dec27Busy||!allLoaded()?' disabled':'')+'>'+(dec27Busy?'Applying…':'Apply update')+'</button></div>'+(dec27Result?'<p class="sub" role="status">'+esc(dec27Result)+'</p>':'')+'</section>';
+    return '<section class="card"><div class="row between"><div><strong>Dec 27 revised itinerary</strong><div class="sub">Apply the practical departure and arrival times</div></div><button type="button" class="btn" data-act="apply-dec27-plan"'+(dec27Busy||!allLoaded()?' disabled':'')+'>'+(dec27Busy?'Applying…':'Apply update')+'</button></div>'+(dec27Result?'<p class="sub" role="status">'+esc(dec27Result)+'</p>':'')+'</section>';
   }
   async function applyDec27Plan(){
     if(dec27Busy||dec27Applied||!CLOUD.admin||CLOUD.person!=='P'||CLOUD.guest||CLOUD.state!=='ready'||!allLoaded())return;
     var account=CLOUD.user,fs=CLOUD.fs,db=CLOUD.db,markedAt=new Date().toISOString();
     dec27Busy=true;dec27Result='';render();
     try{
-      var updates=buildDec27Updates(data.places,CLOUD.deleted||{},markedAt);
-      var marker=fs.doc(db,'trips','main','admin','la-dec27-plan-2026-v1');
-      var refs=updates.map(function(u){return {place:fs.doc(db,'trips','main','places',u.id),deleted:fs.doc(db,'trips','main','deleted',u.id),log:fs.doc(db,'trips','main','log','la27-plan-'+u.id)};});
+      var places=JSON.parse(JSON.stringify(data.places)),deleted=Object.assign({},CLOUD.deleted||{});
+      var marker=fs.doc(db,'trips','main','admin','la-dec27-plan-2026-v2'),legacy=fs.doc(db,'trips','main','admin','la-dec27-plan-2026-v1');
       var result=await fs.runTransaction(db,async function(tx){
         if((await tx.get(marker)).exists())return 'Already applied. No changes made.';
+        var previousApplied=(await tx.get(legacy)).exists();
+        var updates=buildDec27Updates(places,deleted,markedAt,previousApplied);
+        var refs=updates.map(function(u){return {place:fs.doc(db,'trips','main','places',u.id),deleted:fs.doc(db,'trips','main','deleted',u.id),log:fs.doc(db,'trips','main','log','la27-plan-v2-'+u.id)};});
         var snapshots=await Promise.all(refs.map(function(ref){return Promise.all([tx.get(ref.place),tx.get(ref.deleted),tx.get(ref.log)]);}));
         updates.forEach(function(u,i){
           var current=snapshots[i][0],dead=snapshots[i][1],log=snapshots[i][2];
@@ -1904,8 +1917,9 @@ if (typeof module !== 'undefined') module.exports = Core;
           tx.set(refs[i].place,u.patch,{merge:true});
           tx.set(refs[i].log,{who:'P',act:u.complete?'completed':u.old?'edited':'added',kind:'place',text:(u.name+' in Los Angeles').slice(0,140),at:markedAt});
         });
+        if(!previousApplied)tx.set(legacy,{at:markedAt,by:'P',count:updates.length,supersededBy:'v2'});
         tx.set(marker,{at:markedAt,by:'P',count:updates.length});
-        return 'December 27 itinerary updated. Shared trip synced.';
+        return 'December 27 revised itinerary updated. Shared trip synced.';
       });
       if(CLOUD.user===account){dec27Result=result;dec27Applied=true;ui.msg=result;}
     }catch(e){if(CLOUD.user===account)dec27Result='Not applied: '+String(e.message||e);}
